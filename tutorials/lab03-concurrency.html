@@ -134,7 +134,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 1</div>
     <h2>race.c, making the race happen</h2>
-    <p class="ch-lede">The goal of this step is to see a <span class="ref" data-sec="L05 §3.3" data-title="Data race vs. race condition" data-href="../lectures/05-thread.html#s3-3">race<span class="ref-body">A data race is two threads accessing the same memory location without synchronization, where at least one access is a write. A race condition is incorrect behavior caused by the order in which the threads run.</span></span> lose updates, and then to prevent it with a lock. Four threads (<code>NTHREADS</code>) each increment one shared counter 200,000 times (<code>NITER</code>). <code>race racy</code> increments the counter bare, and it must print a different wrong <code>COUNT=</code> on each run. <code>race locked</code> increments it under the mutex, and it must print <code>COUNT=800000</code> every time.</p>
+    <p class="ch-lede">The goal of this step is to see a <span class="ref" data-sec="L05 §3.3" data-title="Data race vs. race condition" data-href="../lectures/05-thread.html#s3-3">race<span class="ref-body">A data race is two threads accessing the same memory location without synchronization, where at least one access is a write. A race condition is incorrect behavior caused by the order in which the threads run.</span></span> lose updates, and then to prevent it with a lock. Four threads (<code>NTHREADS</code>) each increment one shared counter 2,000,000 times (<code>NITER</code>). <code>race racy</code> increments the counter bare, and it must print a different wrong <code>COUNT=</code> on each run. <code>race locked</code> increments it under the mutex, and it must print <code>COUNT=8000000</code> every time.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
@@ -151,26 +151,26 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>In the VM, recompile with the gcc command of Step 0, and run the racy mode three times.</b></p>
           <div class="code"><span class="ln">for i in 1 2 3; do /tmp/race racy; done</span></div>
-          <p>The <code>for</code> loop runs the program three times. You get three <em>different</em> counts, all below 800000. In our runs in the VM, usually 9% to 16% of the increments vanished. Once in a while, one run prints exactly 800000. Write the three counts down, because report question 1 asks for them.</p>
+          <p>The <code>for</code> loop runs the program three times. You get three <em>different</em> counts, all below 8000000. In our runs in the VM, usually 8% to 50% of the increments vanished, and the share depends on your laptop. Write the three counts down, because report question 1 asks for them.</p>
         </li>
         <li>
           <p><b>Run the locked mode.</b></p>
           <div class="code"><span class="ln">/tmp/race locked</span></div>
-          <p>It prints <code>COUNT=800000</code>, every time you run it.</p>
+          <p>It prints <code>COUNT=8000000</code>, every time you run it.</p>
         </li>
         <li>
           <p><b>Time both modes.</b></p>
           <div class="code"><span class="ln">time /tmp/race racy</span><span class="ln">time /tmp/race locked</span></div>
-          <p><code>time</code> is a bash keyword. It runs the command, and then it prints three lines. Look at <code>real</code>, the wall-clock time. The locked run takes roughly ten times as long as the racy run. The lock makes the count correct, but it is not free.</p>
+          <p><code>time</code> is a bash keyword. It runs the command, and then it prints three lines. Look at <code>real</code>, the wall-clock time. The locked run takes roughly thirty times as long as the racy run. The lock makes the count correct, but it is not free.</p>
         </li>
       </ol>
     </div>
     <figure class="fig">
-      <div class="code"><span class="ln"><span class="c"># items 3–5</span></span><span class="ln">for i in 1 2 3; do /tmp/race racy; done</span><span class="ln hl">COUNT=692331</span><span class="ln hl">COUNT=689019</span><span class="ln hl">COUNT=701345</span><span class="ln">/tmp/race locked</span><span class="ln hl">COUNT=800000</span><span class="ln">time /tmp/race racy</span><span class="ln hl">COUNT=683625</span><span class="ln"> </span><span class="ln hl">real    0m0.011s</span><span class="ln hl">user    0m0.014s</span><span class="ln hl">sys     0m0.004s</span><span class="ln">time /tmp/race locked</span><span class="ln hl">COUNT=800000</span><span class="ln"> </span><span class="ln hl">real    0m0.091s</span><span class="ln hl">user    0m0.074s</span><span class="ln hl">sys     0m0.067s</span></div>
+      <div class="code"><span class="ln"><span class="c"># items 3–5</span></span><span class="ln">for i in 1 2 3; do /tmp/race racy; done</span><span class="ln hl">COUNT=6525928</span><span class="ln hl">COUNT=6410264</span><span class="ln hl">COUNT=6455206</span><span class="ln">/tmp/race locked</span><span class="ln hl">COUNT=8000000</span><span class="ln">time /tmp/race racy</span><span class="ln hl">COUNT=7819975</span><span class="ln"> </span><span class="ln hl">real    0m0.040s</span><span class="ln hl">user    0m0.039s</span><span class="ln hl">sys     0m0.008s</span><span class="ln">time /tmp/race locked</span><span class="ln hl">COUNT=8000000</span><span class="ln"> </span><span class="ln hl">real    0m1.328s</span><span class="ln hl">user    0m1.114s</span><span class="ln hl">sys     0m1.483s</span></div>
       <figcaption><span class="fno">Fig. 1.1</span>Sample output in the VM. Your counts and times differ, and they change from run to run.</figcaption>
     </figure>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>racy</code> prints exactly 800000 every time.</b> <a href="../lectures/05-thread.html#s3-3">Lecture 05 §3.3</a> says the compiler may assume a data race never happens, so at <code>-O2</code> gcc may turn a loop whose only work is <code>counter++</code> into one addition. Follow the header's shape, <em>one</em> loop that decides on every iteration whether to lock. <b><code>COUNT=0</code> or a tiny number.</b> main printed before the workers finished. Check that every thread is joined. <b><code>locked</code> is not 800000.</b> Something touches the counter outside the lock.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>racy</code> prints exactly 8000000 every time.</b> <a href="../lectures/05-thread.html#s3-3">Lecture 05 §3.3</a> says the compiler may assume a data race never happens, so at <code>-O2</code> gcc may turn a loop whose only work is <code>counter++</code> into one addition. Follow the header's shape, <em>one</em> loop that decides on every iteration whether to lock. <b><code>COUNT=0</code> or a tiny number.</b> main printed before the workers finished. Check that every thread is joined. <b><code>locked</code> is not 8000000.</b> Something touches the counter outside the lock.</p></div>
     <div class="note"><span class="note-tag">Rule</span><p><code>racy</code> mode must actually race. Therefore, "fixing" the demonstration with atomic operations does not pass it. A check fails if <code>_Atomic</code>, <code>stdatomic</code>, <code>__atomic</code> or <code>atomic_fetch</code> appears in race.c outside <code>//</code> comments.</p></div>
   </div>
 </section>
@@ -188,7 +188,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>In the VM, start a locked run in the background, and freeze it a moment later.</b></p>
           <div class="code"><span class="ln">/tmp/race locked &amp; sleep 0.01; kill -STOP $!</span></div>
-          <p>A locked run lasts only about a tenth of a second, which is too short to look at by hand. Therefore, you stop it. The <code>&amp;</code> starts the program in the background, and the shell prints its job number, <code>[1]</code>, and its PID. The shell keeps that PID in <code>$!</code>. <code>sleep 0.01</code> gives main 10 ms to create its workers. <code>kill -STOP</code> then sends the signal <code>SIGSTOP</code>, whose default action is stop and which cannot be caught (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). The process stays frozen while you look at it. The shell reports the job as <code>Stopped</code> after your next command, as in Fig. 2.1.</p>
+          <p>A locked run lasts about a second or less, which is too short to look at by hand. Therefore, you stop it. The <code>&amp;</code> starts the program in the background, and the shell prints its job number, <code>[1]</code>, and its PID. The shell keeps that PID in <code>$!</code>. <code>sleep 0.01</code> gives main 10 ms to create its workers. <code>kill -STOP</code> then sends the signal <code>SIGSTOP</code>, whose default action is stop and which cannot be caught (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). The process stays frozen while you look at it. The shell reports the job as <code>Stopped</code> after your next command, as in Fig. 2.1.</p>
         </li>
         <li>
           <p><b>List the tasks of the process, and read its thread count.</b></p>
@@ -395,8 +395,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
           <tr><td>report-present</td><td><code>report.md</code> is not empty</td><td>Step 7</td></tr>
           <tr><td>race-compiles</td><td><code>gcc -Wall -Werror -O2 -pthread</code> succeeds on race.c</td><td>Step 0, item 4</td></tr>
           <tr><td>no-atomics</td><td>no atomic operations in race.c outside <code>//</code> comments</td><td>Step 1, the rule</td></tr>
-          <tr><td>racy-loses</td><td>at least 2 of 3 racy runs print a count above 0 and below 800000</td><td>Step 1, the first symptom</td></tr>
-          <tr><td>locked-exact</td><td>all 3 locked runs print exactly 800000</td><td>Step 1, item 4</td></tr>
+          <tr><td>racy-loses</td><td>at least 2 of 3 racy runs print a count above 0 and below 8000000</td><td>Step 1, the first symptom</td></tr>
+          <tr><td>locked-exact</td><td>all 3 locked runs print exactly 8000000</td><td>Step 1, item 4</td></tr>
           <tr><td>uses-condvar</td><td><code>pthread_cond_wait</code> appears in array.c outside <code>//</code> comments</td><td>Step 4</td></tr>
           <tr><td>harness-compiles</td><td>the harness compiles against your array.h and array.c</td><td>Step 5, item 1</td></tr>
           <tr><td>roundtrip, blocks-empty, blocks-full, stress</td><td>each scenario prints its <code>OK</code> line</td><td>Step 5, items 2 to 5</td></tr>
