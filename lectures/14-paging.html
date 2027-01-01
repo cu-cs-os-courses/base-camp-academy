@@ -422,7 +422,7 @@
         <li>A typical page is 4 KB. Larger "huge pages" (2 MB, 1 GB) also exist.</li>
         <li data-step="1">Consider a 32-bit (4 GB) address space with 4 KB pages. The offset within a page takes 12 bits, which leaves 20 bits for the page number.</li>
         <li data-step="1">2<sup>32</sup> / 2<sup>12</sup> = 2<sup>20</sup>, which is about one million entries in the page table.</li>
-        <li data-step="2">If each entry is 20 bits, the result is 2<sup>20</sup> × 20 bits ≈ <strong>2.62 MB (2.5 MiB) per process</strong>, just for its page table.</li>
+        <li data-step="2">If each entry is 20 bits, the result is 2<sup>20</sup> × 20 bits = <strong>2.5 MB per process</strong>, just for its page table. Here, 1 MB is 2<sup>20</sup> bytes.</li>
       </ul>
     </div>
     <figure class="fig" data-step="1">
@@ -1278,7 +1278,7 @@
         out.innerHTML = `<div class="bits">${bitsHTML(P, w, n, 'b-f', 'b-d', true)}</div>
           <div class="result" style="margin-top:8px"><span class="f">f = ${f}</span> × ${1 << n} + <span class="d">${d}</span> = <b class="mono">${P}</b> = <b class="mono">${hex(P, Math.ceil(w / 4))}</b></div>`;
       } else {
-        out.innerHTML = `<div class="result trap"><b class="bad">No valid entry for page ${l}.</b> The MMU traps to the OS, which kills the process with a segmentation fault. Lecture 15 shows how some of these traps become page faults that bring the page in from disk.</div>`;
+        out.innerHTML = `<div class="result trap"><b class="bad">No valid entry for page ${l}.</b> The MMU raises a fault to the OS, which kills the process with a segmentation fault. Lecture 15 shows how some of these faults are page faults that bring the page in from disk.</div>`;
       }
     }
     ps.addEventListener('change', render);
@@ -1292,7 +1292,7 @@
   /* ---------- §2.3 page-table cost ---------- */
   (function () {
     function fmtBytes(b) {
-      const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB'];
+      const u = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
       let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
       return (b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)).replace(/\.0+$/, '') + ' ' + u[i];
     }
@@ -1310,7 +1310,7 @@
         `<div class="${per > ram ? 'warn' : ''}"><div class="lab">table per process</div><div class="big">${fmtBytes(per)}</div><div class="sub">entries × ${e === 2.5 ? '20 bits' : e + ' bytes'}</div></div>` +
         `<div class="${all > ram ? 'warn' : ''}"><div class="lab">${p.toLocaleString('en-US')} processes</div><div class="big">${fmtBytes(all)}</div><div class="sub">for page tables alone</div></div>`;
       $('#c-note').innerHTML = per > ram
-        ? '<span class="no">More than a laptop\'s 16 GiB of RAM for one process.</span> A flat table cannot work here.'
+        ? '<span class="no">More than a laptop\'s 16 GB of RAM for one process.</span> A flat table cannot work here.'
         : per > Math.pow(2, 20) ? 'Megabytes per process, and every process has one.' : '<span class="ok">Small enough to ignore.</span>';
     }
     ['c-m', 'c-n', 'c-e', 'c-p'].forEach((id) => $('#' + id).addEventListener('input', render));

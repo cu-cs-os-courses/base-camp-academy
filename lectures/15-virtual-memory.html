@@ -192,8 +192,8 @@
     <div class="prose">
       <p>We describe each step in more detail below.</p>
       <ol>
-        <li>The MMU finds the page-table entry invalid and raises a <strong>page-fault trap</strong> to the OS.</li>
-        <li>The OS saves the registers and process state, determines that the trap is a page fault, and jumps to the page-fault handler.</li>
+        <li>The MMU finds the page-table entry invalid and raises a <strong>page fault</strong> to the OS.</li>
+        <li>The OS saves the registers and process state, determines that the exception is a page fault, and jumps to the page-fault handler.</li>
         <li>The handler checks the reference. If the address is not in the logical address space of the process at all, the access is illegal, namely a <strong>segmentation fault</strong>. If the address is legal but the page is not in RAM, the OS loads the page.</li>
         <li>The OS finds a free frame and schedules a disk read. <em>Other processes run meanwhile</em>, because the faulting process is blocked, as in any I/O wait.</li>
         <li>The disk interrupts when the read is done. The page is now in the frame. The OS updates the page table. Specifically, it sets the valid bit and the frame number.</li>
@@ -285,7 +285,7 @@
     <div class="prose">
       <ul>
         <li><strong>Copy-on-write</strong> (COW) lets the parent and the child share the same frames after <code>fork()</code>. The shared pages are marked <em>read-only</em> in both page tables.</li>
-        <li>When either process writes to a shared page, the write traps. The OS copies only that page into a new frame, maps the copy as writable into the page table of the writer, and restarts the write.</li>
+        <li>When either process writes to a shared page, the write faults. The OS copies only that page into a new frame, maps the copy as writable into the page table of the writer, and restarts the write.</li>
         <li>Only modified pages are ever copied. Therefore, process creation is fast. In the common pattern, in which the child calls <code>exec()</code> right away, almost nothing is copied at all.</li>
       </ul>
     </div>
@@ -346,7 +346,7 @@
         <li>Find the location of the desired page on disk.</li>
         <li>Find a free frame. (a) If there is one, use it. (b) If not, use a <strong>page-replacement algorithm</strong> to pick a <em>victim</em> frame. (c) <strong>Write the victim to disk if it is dirty</strong>, and update its page-table entry to invalid.</li>
         <li>Read the desired page into the newly freed frame, and update the page and frame tables.</li>
-        <li>Restart the instruction that caused the trap.</li>
+        <li>Restart the instruction that caused the fault.</li>
       </ol>
       <p>Step 2(c) is new compared with plain demand paging. It can double the cost, because a fault may need <strong>two disk operations</strong>, namely a write and then a read.</p>
     </div>
@@ -385,7 +385,7 @@
         <thead><tr><th>bit</th><th>set by</th><th>used for</th></tr></thead>
         <tbody>
           <tr><td>valid / invalid</td><td>OS</td><td>Protection and demand paging. An invalid access faults.</td></tr>
-          <tr><td>read / write, or read-only</td><td>OS</td><td>Protection. Writing to a read-only page traps. This is also the trigger for copy-on-write.</td></tr>
+          <tr><td>read / write, or read-only</td><td>OS</td><td>Protection. Writing to a read-only page causes a fault. This is also the trigger for copy-on-write.</td></tr>
           <tr><td>dirty (modify)</td><td>hardware, on write</td><td>Replacement. Write back only dirty victims.</td></tr>
           <tr><td>reference (accessed)</td><td>hardware, on any access</td><td>Replacement. It approximates LRU, as in the clock algorithm of Lecture 16.</td></tr>
         </tbody>
@@ -415,8 +415,8 @@
       <div class="quiz-body">
         <div class="q-text">Which page-table bit makes copy-on-write possible?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Dirty records a write after it happens. However, COW needs the write to trap first.">Dirty</button>
-          <button type="button" class="q-opt" data-ok>Read-only. The first write to a shared page traps to the OS, which copies it.</button>
+          <button type="button" class="q-opt" data-why="Dirty records a write after it happens. However, COW needs the write to fault first.">Dirty</button>
+          <button type="button" class="q-opt" data-ok>Read-only. The first write to a shared page causes a fault, and the OS copies the page.</button>
           <button type="button" class="q-opt" data-why="The pages are valid and resident. Only writing is special.">Valid</button>
         </div>
         <div class="q-fb ok">Right. Protection bits also serve as a mechanism for lazy work.</div>
@@ -444,7 +444,7 @@
       <ul>
         <li>Only a small fraction of a logical address space needs to be in RAM. Pages are brought in on demand. This works because programs show locality.</li>
         <li>The virtual address space can be much larger than physical memory, many more processes fit in memory, and sparse regions cost nothing.</li>
-        <li>A page fault traps to the OS, which checks legality, finds a frame, reads the page (other processes run meanwhile), fixes the page table, and restarts the instruction.</li>
+        <li>A page fault transfers control to the OS, which checks legality, finds a frame, reads the page (other processes run meanwhile), fixes the page table, and restarts the instruction.</li>
         <li>Faults are very expensive. Therefore, the fault rate must be tiny, on the order of 10<sup>−7</sup> for under 10% overhead with the numbers from the slides.</li>
         <li>Copy-on-write shares pages after fork() and copies only on write. vfork() shares the address space outright.</li>
         <li>When no frame is free, the OS picks a victim and writes it back if it is dirty. A clean victim saves a disk write.</li>
@@ -459,7 +459,7 @@
         <tr><td>virtual memory</td><td>Separating logical memory from physical memory, so the logical space can be larger.</td></tr>
         <tr><td>demand paging</td><td>Loading a page only when it is first referenced.</td></tr>
         <tr><td>locality of reference</td><td>The tendency to reuse recently referenced pages and their neighbors.</td></tr>
-        <tr><td>page fault</td><td>A trap on access to a page whose entry is invalid.</td></tr>
+        <tr><td>page fault</td><td>A fault (Lecture 17) on access to a page whose entry is invalid.</td></tr>
         <tr><td>swap space / backing store</td><td>The disk area that holds pages not in RAM.</td></tr>
         <tr><td>effective access time</td><td>(1 − p) × memory time + p × fault time.</td></tr>
         <tr><td>copy-on-write</td><td>Share pages read-only, and copy a page on its first write.</td></tr>
@@ -540,7 +540,7 @@
     const S = [
       ['The process executes <code>load M</code>. M is on page 2.', []],
       ['<b>1. Reference.</b> The MMU looks up page 2 in the page table, and the valid bit is <b>i</b>.', [1]],
-      ['<b>2. Trap.</b> An invalid entry raises a page-fault trap to the OS. The handler confirms that the address is legal. Therefore, this is demand paging, not a segfault.', [1, 2]],
+      ['<b>2. Fault.</b> An invalid entry raises a page fault to the OS. The handler confirms that the address is legal. Therefore, this is demand paging, not a segfault.', [1, 2]],
       ['<b>3. The page is on the backing store.</b> The OS finds a free frame (frame 3) and schedules a disk read. The process blocks, and other processes run meanwhile.', [1, 2, 3]],
       ['<b>4. Bring in the missing page.</b> The disk interrupts when the read is done. Page 2 is now in frame 3.', [1, 2, 3, 4]],
       ['<b>5. Reset the page table.</b> Entry 2 gets frame 3 and valid bit <b>v</b>.', [1, 2, 3, 4, 5]],
@@ -600,8 +600,8 @@
     function write(who, pg) {
       if (execd && who === 'child') { log = 'The child has exec()ed, so it no longer has these pages.'; return; }
       const f = map[who][pg];
-      if (ref[f] > 1) { const nf = nextF++; ref[f]--; ref[nf] = 1; map[who][pg] = nf; copies++; log = `<b>${who} writes ${pg}.</b> The page is shared and read-only, so the write traps. The OS copies frame ${f} to a new frame ${nf}, maps it writable for the ${who}, and restarts the write.${ref[f] === 1 ? ` Frame ${f} now has one user left, so it becomes writable for that process too.` : ''}`; }
-      else log = `<b>${who} writes ${pg}.</b> Frame ${f} is private to the ${who} and already writable. There is no trap and no copy.`;
+      if (ref[f] > 1) { const nf = nextF++; ref[f]--; ref[nf] = 1; map[who][pg] = nf; copies++; log = `<b>${who} writes ${pg}.</b> The page is shared and read-only, so the write faults. The OS copies frame ${f} to a new frame ${nf}, maps it writable for the ${who}, and restarts the write.${ref[f] === 1 ? ` Frame ${f} now has one user left, so it becomes writable for that process too.` : ''}`; }
+      else log = `<b>${who} writes ${pg}.</b> Frame ${f} is private to the ${who} and already writable. There is no fault and no copy.`;
     }
     function render() {
       $('#cw-btns').innerHTML = ['parent', 'child'].map((w) => `<span>${w} writes</span>${P.map((p) => `<button type="button" class="btn small" data-w="${w},${p}"${execd && w === 'child' ? ' disabled' : ''}>${p}</button>`).join('')}`).join('');

@@ -376,7 +376,7 @@
       <ol>
         <li>A small <strong>bootstrap program</strong> initializes the system and loads the kernel.</li>
         <li data-step="1">The <strong>kernel</strong> loads and starts <strong>system daemons</strong>, which are services provided outside the kernel.</li>
-        <li data-step="2">From then on, the kernel is <strong>interrupt driven</strong>. It is driven by hardware interrupts from devices and by software interrupts (exceptions or traps). Software interrupts come from software errors such as division by zero, requests for OS service (<strong>system calls</strong>), and other process problems such as infinite loops or processes modifying each other or the OS.</li>
+        <li data-step="2">From then on, the kernel is <strong>interrupt driven</strong>. It is driven by hardware interrupts from devices and by software interrupts (exceptions or traps). Software interrupts come from software errors, such as division by zero or an access to memory that belongs to another process or the OS, and from requests for OS service (<strong>system calls</strong>). An infinite loop causes no software interrupt. Instead, the timer stops it with a hardware interrupt (§4.2).</li>
       </ol>
     </div>
   </div>
