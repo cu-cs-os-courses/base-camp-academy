@@ -580,7 +580,7 @@
         <tbody>
           <tr><td>RAID 0</td><td>striping, no redundancy</td><td>fast parallel reads and writes, but one failure loses data</td></tr>
           <tr data-step="1"><td>RAID 1</td><td>mirror each disk</td><td>redundancy, but not RAID 0's speedup. A read can go to all mirrors and take the first answer. A synchronous write takes twice as long, but the OS can hide this cost by delaying writes</td></tr>
-          <tr data-step="1"><td>RAID 0+1</td><td>stripe, then mirror the stripe</td><td>speed + redundancy. If a disk fails in <em>both</em> stripe sets, the data is lost</td></tr>
+          <tr data-step="1"><td>RAID 0+1</td><td>stripe, then mirror the stripe</td><td>speed + redundancy. One failed disk takes its whole stripe set offline. Therefore, if a disk fails in <em>both</em> stripe sets, the array is down</td></tr>
           <tr data-step="1"><td>RAID 1+0 (10)</td><td>mirror each disk, then stripe</td><td>any two disks may fail unless they mirror the same data. Therefore, it is more robust than 0+1</td></tr>
           <tr data-step="2"><td>RAID 2</td><td>error-correcting code (ECC) bits on other disks</td><td>more compact than full copies, with strong guarantees</td></tr>
           <tr data-step="2"><td>RAID 3</td><td>bit-interleaved parity on one parity disk</td><td>only one extra disk, and parity is computed in hardware, so writes stay fast</td></tr>
@@ -639,7 +639,7 @@
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">0+1 or 1+0?</span></div>
       <div class="quiz-body">
-        <div class="q-text">Consider four disks. In RAID 0+1, disks 0–1 are one stripe set, and disks 2–3 are its mirror. In RAID 1+0, disks 0–1 mirror each other and disks 2–3 mirror each other. Disks 0 and 3 fail. Which array still has the data?</div>
+        <div class="q-text">Consider four disks. In RAID 0+1, disks 0–1 are one stripe set, and disks 2–3 are its mirror. In RAID 1+0, disks 0–1 mirror each other and disks 2–3 mirror each other. In either array, a stripe set goes offline as a whole when one of its disks fails, and a mirrored pair keeps working as long as one of its disks works. Disks 0 and 3 fail. Which array can still serve all the data?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-why="In 0+1, one failure takes down a whole stripe set, and here each stripe set has lost a disk.">Only RAID 0+1</button>
           <button type="button" class="q-opt" data-ok>Only RAID 1+0</button>
