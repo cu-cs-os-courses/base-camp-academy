@@ -91,24 +91,22 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 0</div>
     <h2>Get your repository</h2>
-    <p class="ch-lede">The goal of this step is to make your own private copy of the course repository. You work in that copy, and it is what we grade.</p>
+    <p class="ch-lede">The goal of this step is to get your own private copy of the course repository. You work in that copy, and it is what we grade.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
-        <li>On GitHub, create a new <strong>private</strong> repository named <code>3753-27-spring-&lt;identikey&gt;</code>, where <code>&lt;identikey&gt;</code> is your CU IdentiKey. Leave it empty, with no README, no <code>.gitignore</code>, and no license.</li>
-        <li>Clone the course repository, and make your private repository the place you push to, as below.</li>
+        <li>Create a GitHub account if you do not have one, and enter your username in the quiz <strong>GitHub Username</strong> on Canvas. We then create an empty private repository for you, named <code>3753-27-spring-&lt;identikey&gt;</code>, where <code>&lt;identikey&gt;</code> is your CU IdentiKey. Only you and the course staff can see it.</li>
+        <li>GitHub emails you an invitation to this repository. Accept it within 7 days, because it expires after that. You also find it at <code>https://github.com/cu-csci3753-s27/3753-27-spring-&lt;identikey&gt;/invitations</code>. If you do not have an invitation two days after you took the quiz, ask on Piazza in a private post.</li>
+        <li>Clone the course repository, and make your private repository the place you push to, as below. You do not have to wait for the invitation. Only <code>git push</code> needs it, and you can run that line later.</li>
       </ol>
     </div>
-    <div class="code"><span class="ln">git clone https://github.com/cu-cs-os-courses/3753-27-spring</span><span class="ln">cd 3753-27-spring</span><span class="ln">git remote rename origin upstream</span><span class="ln">git remote add origin https://github.com/&lt;your-username&gt;/3753-27-spring-&lt;identikey&gt;.git</span><span class="ln">git push -u origin main</span><span class="ln">git remote -v        <span class="c"># check: origin = your repository, upstream = the course</span></span></div>
+    <div class="code"><span class="ln">git clone https://github.com/cu-cs-os-courses/3753-27-spring</span><span class="ln">cd 3753-27-spring</span><span class="ln">git remote rename origin upstream</span><span class="ln">git remote add origin https://github.com/cu-csci3753-s27/3753-27-spring-&lt;identikey&gt;.git</span><span class="ln">git config pull.rebase false</span><span class="ln">git push -u origin main</span><span class="ln">git remote -v        <span class="c"># check: origin = your repository, upstream = the course</span></span></div>
     <div class="prose">
-      <ol start="3">
-        <li>In your repository, open <b>Settings → Collaborators → Add people</b>, and add <code>chenyueqi</code>, the instructor. Grading clones your repository with this account. Without it, your work cannot be graded.</li>
-      </ol>
-      <p>Do all three before the Lab00 deadline.</p>
-      <p>When a new lab is released, run <code>git pull upstream main</code> and then <code>git push</code>. A release adds files under <code>labs/</code> and never touches your <code>submit/</code> directories.</p>
+      <p>Do all three before the Lab00 deadline. The line with <code>pull.rebase</code> tells Git to merge course updates into your work. Without it, <code>git pull</code> stops with an error once you have commits of your own.</p>
+      <p>When a new lab or a fix is released, run <code>git pull upstream main</code> and then <code>git push</code>. A release adds or updates course files and never touches your <code>submit/</code> directories.</p>
     </div>
-    <div class="note note-warn"><span class="note-tag">Common mistakes</span><p>Forking the course repository instead of creating a new one. A fork of a public repository cannot be private, and a public repository exposes your graded work to everyone. Pushing to <code>upstream</code> instead of <code>origin</code> also fails, because you cannot write to the course repository. If <code>git remote -v</code> does not show your own repository as <code>origin</code>, fix the remotes before you continue.</p></div>
+    <div class="note note-warn"><span class="note-tag">Common mistakes</span><p>Forking the course repository, or pushing to a repository that you created yourself. A fork of a public repository cannot be private, and we grade only the repository that we created for you. Pushing to <code>upstream</code> instead of <code>origin</code> also fails, because you cannot write to the course repository. If <code>git remote -v</code> does not show your own repository as <code>origin</code>, fix the remotes before you continue.</p></div>
   </div>
 </section>
 
@@ -429,7 +427,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
             <li><code>make check LAB=00-getting-started</code> shows no <code>FAIL</code>.</li>
             <li>The script contains no <code>uname</code> or <code>nproc</code>.</li>
             <li><code>report.md</code> answers all three questions.</li>
-            <li>Both files are visible on GitHub in <em>your</em> private repository, and <code>chenyueqi</code> is a collaborator.</li>
+            <li>Both files are visible on GitHub in <em>your</em> private repository, <code>cu-csci3753-s27/3753-27-spring-&lt;identikey&gt;</code>.</li>
           </ul>
         </li>
       </ol>
