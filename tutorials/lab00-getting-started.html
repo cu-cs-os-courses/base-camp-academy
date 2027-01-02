@@ -100,6 +100,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>GitHub emails you an invitation to this repository. Accept it within 7 days, because it expires after that. If you cannot find the email, the invitation is also at <code>https://github.com/cu-csci3753-s27/3753-27-spring-&lt;identikey&gt;/invitations</code>. If there is still no invitation two days after you took the quiz, ask on Piazza in a private post.</li>
         <li>Clone the course repository, and set your private repository as the place you push to, with the commands below. You do not have to wait for the invitation, because only <code>git push</code> needs it. You can run that line later.</li>
       </ol>
+      <p><b>If your laptop runs Windows</b>, first install WSL2, which runs Ubuntu inside Windows. Open PowerShell, run <code>wsl --install -d Ubuntu-24.04</code>, restart if Windows asks you to, and then open Ubuntu from the Start menu. From now on, "your laptop" means this Ubuntu. Run every command of the labs in it, including the <code>git clone</code> below, and keep the repository in your Linux home directory (<code>~</code>), not under <code>/mnt/c</code>.</p>
     </div>
     <div class="code"><span class="ln">git clone https://github.com/cu-cs-os-courses/3753-27-spring</span><span class="ln">cd 3753-27-spring</span><span class="ln">git remote rename origin upstream</span><span class="ln">git remote add origin https://github.com/cu-csci3753-s27/3753-27-spring-&lt;identikey&gt;.git</span><span class="ln">git config pull.rebase false</span><span class="ln">git push -u origin main</span><span class="ln">git remote -v        <span class="c"># check: origin = your repository, upstream = the course</span></span></div>
     <div class="prose">
@@ -121,7 +122,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <div class="prose">
         <p>You build and run the VM on your own laptop. The course does not use a VDI (a remote desktop) or a shared server. Before you start, you need the three things below.</p>
         <ul>
-          <li>You need a laptop running macOS (Apple Silicon or Intel) or Linux, with about <strong>20 GB of free disk</strong> (kernel build cache, a 4 GB disk image, and Docker images) and 8 GB of RAM.</li>
+          <li>You need a laptop running macOS on Apple Silicon (macOS 15 or later), Ubuntu Linux, or Windows with WSL2 (Step 0), with about <strong>20 GB of free disk</strong> (kernel build cache, a 4 GB disk image, and Docker images) and 8 GB of RAM. If you have a different laptop, such as an Intel Mac or a Windows laptop with an ARM processor, tell us on Piazza in the first week.</li>
           <li>On macOS, you need <a href="https://brew.sh" target="_blank" rel="noopener">Homebrew</a>, which <code>make setup</code> uses to install QEMU and Docker.</li>
           <li>You need a GitHub account (Step 0).</li>
         </ul>
@@ -171,14 +172,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <figcaption><span class="fno">Fig. 1.1</span>Docker is used only to build the kernel and the root file system. QEMU then runs the VM, and your labs run inside the VM. You edit your files on the laptop, and <code>SHARE</code> makes them appear in the VM at <code>/share</code> (Step 2).</figcaption>
       </figure>
     </div>
-    <div class="code"><span class="ln">cd env</span><span class="ln">make setup      <span class="c"># once; macOS (on Ubuntu: scripts/host-setup-ubuntu.sh)</span></span><span class="ln">make images     <span class="c"># 30–60 min the first time</span></span><span class="ln">make smoke      <span class="c"># should end with every check passing</span></span><span class="ln">make run        <span class="c"># boots to a root prompt; leave with Ctrl-a x</span></span></div>
-    <div class="prose"><p><b>How to tell that it worked.</b> Run <code>cat /proc/version</code> inside the VM. It prints a line that starts with <code>Linux version 6.6.87</code>.</p>
+    <div class="code"><span class="ln">cd env</span><span class="ln">make setup      <span class="c"># once, on macOS</span></span><span class="ln">scripts/host-setup-ubuntu.sh   <span class="c"># once, on Ubuntu or WSL2, instead of make setup</span></span><span class="ln">make images     <span class="c"># 30–60 min the first time</span></span><span class="ln">make smoke      <span class="c"># should end with every check passing</span></span><span class="ln">make run        <span class="c"># boots to a root prompt; leave with Ctrl-a x</span></span></div>
+    <div class="prose"><p><b>On Ubuntu or WSL2, start a new login after the setup.</b> The setup adds you to the groups <code>docker</code> and <code>kvm</code>, and this takes effect at your next login. On Ubuntu, log out and log in again. On WSL2, close the Ubuntu terminal and open a new one. Then continue with <code>make images</code> in <code>env/</code>.</p>
+      <p><b>How to tell that it worked.</b> Run <code>cat /proc/version</code> inside the VM. It prints a line that starts with <code>Linux version 6.6.87</code>.</p>
       <p><b>How to leave the VM.</b> Press <kbd>Control</kbd> and <kbd>a</kbd> together, release both, and then press <kbd>x</kbd>. On a Mac, this is the Control key, not Command. Alternatively, type <code>poweroff</code> inside the VM.</p></div>
     <div class="table-wrap">
       <table class="t">
         <thead><tr><th>symptom</th><th>likely cause</th><th>what to try</th></tr></thead>
         <tbody>
-          <tr><td><code>docker: cannot connect</code></td><td>Docker is not running</td><td>On macOS, run <code>colima start</code>, and then run the failed command again.</td></tr>
+          <tr><td><code>docker: cannot connect</code></td><td>Docker is not running</td><td>On macOS, run <code>make setup</code> again, because it starts Docker with enough memory. Then run the failed command again.</td></tr>
+          <tr><td><code>permission denied</code> from Docker</td><td>You have not logged in again after the setup (Ubuntu, WSL2)</td><td>Log out and log in again. On WSL2, open a new terminal.</td></tr>
+          <tr><td><code>port 2222 is in use</code></td><td>Another course VM is still running</td><td>Go to the terminal of that VM, and leave it with Ctrl-a x or <code>poweroff</code>.</td></tr>
           <tr><td>no space left on device</td><td>The build needs about 20 GB of free space</td><td>Free up disk space. <code>docker system prune</code> removes old images.</td></tr>
           <tr><td>make smoke fails</td><td>There are several possible causes</td><td>Read the first failing line. It prints a path, and the console log is under that path. Bring the log to office hours or recitation.</td></tr>
           <tr><td>VM feels slow</td><td>On Apple Silicon, QEMU has to emulate an x86 CPU</td><td>You do not need to fix anything. This is expected, and the labs are designed for it.</td></tr>
