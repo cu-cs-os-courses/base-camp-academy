@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lab02 Walkthrough · Basecamp 2</title>
-<meta name="description" content="Step-by-step walkthrough for Basecamp 2, Sharing the CPU, covering a CPU-bound spinner, watching preemption in /proc, building and validating fairshare.sh, measuring nice weights, watching a SCHED_FIFO task take a CPU, reading make check, and submitting.">
+<title>Lab02 Tutorial · Basecamp 2</title>
+<meta name="description" content="Step-by-step tutorial for Basecamp 2, Sharing the CPU, covering a CPU-bound spinner, watching preemption in /proc, building and validating fairshare.sh, measuring nice weights, watching a SCHED_FIFO task take a CPU, reading make check, and submitting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -36,13 +36,13 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <span>CSCI 3753 · Base Camp Academy</span>
   </a>
   <span class="spacer"></span>
-  <a class="crumb" href="#top">Lab02 walkthrough · Sharing the CPU</a>
+  <a class="crumb" href="#top">Lab02 tutorial · Sharing the CPU</a>
   <div class="progress-track"><div class="progress-bar"></div></div>
 </header>
 
 <div class="hero" id="top">
   <div class="hero-inner">
-    <div class="eyebrow"><span class="chip-t">walkthrough</span> &nbsp;Basecamp 2 · Weeks 4–7 · due Sun Feb 14</div>
+    <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 2 · Weeks 4–7 · due Sun Feb 14</div>
     <h1>Make load, then <span class="accent">measure</span> the scheduler</h1>
     <p class="lede">This page walks you through Lab02 step by step. In this lab, you watch the Linux scheduler share one CPU. You write a spinner that always wants the CPU, and an instrument, <code>fairshare.sh</code>, that measures how the scheduler divides one CPU between two spinners. Then you start a real-time spinner and see that a scheduling policy outranks every weight. This page and the header comment of each file in <code>labs/02-scheduling/submit/</code> are the specification for this lab.</p>
     <div class="steps-map">
@@ -470,7 +470,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 </div>
 
 <footer class="footer">
-  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab02 walkthrough. This page and the header comments of the files in <code>labs/02-scheduling/submit/</code> are the specification for this lab.
+  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab02 tutorial. This page and the header comments of the files in <code>labs/02-scheduling/submit/</code> are the specification for this lab.
 </footer>
 
 <script src="../assets/academy.js"></script>

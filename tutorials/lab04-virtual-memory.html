@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lab04 Walkthrough · Basecamp 4</title>
-<meta name="description" content="Step-by-step walkthrough for Basecamp 4, Pages, Faults, and the Art of Eviction. It covers measuring VmRSS and page faults with touch.c, the Couch paging simulator, designing and measuring an LRU pager, reading make check, the report, and submitting.">
+<title>Lab04 Tutorial · Basecamp 4</title>
+<meta name="description" content="Step-by-step tutorial for Basecamp 4, Pages, Faults, and the Art of Eviction. It covers measuring VmRSS and page faults with touch.c, the Couch paging simulator, designing and measuring an LRU pager, reading make check, the report, and submitting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -36,13 +36,13 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <span>CSCI 3753 · Base Camp Academy</span>
   </a>
   <span class="spacer"></span>
-  <a class="crumb" href="#top">Lab04 walkthrough · Pages, Faults, and the Art of Eviction</a>
+  <a class="crumb" href="#top">Lab04 tutorial · Pages, Faults, and the Art of Eviction</a>
   <div class="progress-track"><div class="progress-bar"></div></div>
 </header>
 
 <div class="hero" id="top">
   <div class="hero-inner">
-    <div class="eyebrow"><span class="chip-t">walkthrough</span> &nbsp;Basecamp 4 · Weeks 9–13 · due Sun Mar 28</div>
+    <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 4 · Weeks 9–13 · due Sun Mar 28</div>
     <h1>Watch the kernel page, then <span class="accent">be</span> the pager</h1>
     <p class="lede">This page walks you through Lab04 step by step. In this lab, you first watch how the kernel hands memory to a program, and then you decide yourself what stays in memory. In Part 1, <code>touch.c</code> measures how much memory a program really holds before and after it uses a 64 MiB region. In Part 2, you write the eviction policy of a simulator, and the simulator measures how long 20 processes wait for the disk. This page, the header comment of each file in <code>labs/04-virtual-memory/submit/</code>, and <code>check/sim/simulator.h</code> are the specification for this lab.</p>
     <div class="steps-map">
@@ -460,7 +460,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 </div>
 
 <footer class="footer">
-  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab04 walkthrough. This page, the header comments of the files in <code>labs/04-virtual-memory/submit/</code>, and <code>check/sim/simulator.h</code> are the specification for this lab.
+  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab04 tutorial. This page, the header comments of the files in <code>labs/04-virtual-memory/submit/</code>, and <code>check/sim/simulator.h</code> are the specification for this lab.
 </footer>
 
 <script src="../assets/academy.js"></script>

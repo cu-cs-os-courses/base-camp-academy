@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lab05 Walkthrough · Basecamp 5</title>
-<meta name="description" content="Step-by-step walkthrough for Basecamp 5, Everything Is a File. It covers getting the lab, a raw-syscall file tool in filetest.c, building and loading a kernel module, a 900-byte character device driver in char_driver.c, running your tool on your device, reading make check, the report, and submitting.">
+<title>Lab05 Tutorial · Basecamp 5</title>
+<meta name="description" content="Step-by-step tutorial for Basecamp 5, Everything Is a File. It covers getting the lab, a raw-syscall file tool in filetest.c, building and loading a kernel module, a 900-byte character device driver in char_driver.c, running your tool on your device, reading make check, the report, and submitting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -36,13 +36,13 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <span>CSCI 3753 · Base Camp Academy</span>
   </a>
   <span class="spacer"></span>
-  <a class="crumb" href="#top">Lab05 walkthrough · Everything Is a File</a>
+  <a class="crumb" href="#top">Lab05 tutorial · Everything Is a File</a>
   <div class="progress-track"><div class="progress-bar"></div></div>
 </header>
 
 <div class="hero" id="top">
   <div class="hero-inner">
-    <div class="eyebrow"><span class="chip-t">walkthrough</span> &nbsp;Basecamp 5 · Weeks 12–15 · due Sun Apr 11</div>
+    <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 5 · Weeks 12–15 · due Sun Apr 11</div>
     <h1>Both sides of <span class="accent">read()</span></h1>
     <p class="lede">This page walks you through Lab05 step by step. In this lab, you look at file I/O from both sides of the system call. In Part 1, you write <code>filetest.c</code>, a small program that calls <code>open</code>, <code>read</code>, <code>write</code>, <code>lseek</code> and <code>close</code> on any file you name. In Part 2, you write <code>char_driver.c</code>, a kernel module that implements the same calls for a device whose storage is a 900-byte buffer in kernel memory. At the end, one filetest session prints the same output on a regular file and on your device. This page and the header comment of each file in <code>labs/05-storage-and-io/submit/</code> are the specification for this lab.</p>
     <div class="steps-map">
@@ -509,7 +509,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 </div>
 
 <footer class="footer">
-  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab05 walkthrough. This page and the header comments of the files in <code>labs/05-storage-and-io/submit/</code> are the specification for this lab.
+  CSCI 3753 Operating Systems · University of Colorado Boulder · Lab05 tutorial. This page and the header comments of the files in <code>labs/05-storage-and-io/submit/</code> are the specification for this lab.
 </footer>
 
 <script src="../assets/academy.js"></script>
