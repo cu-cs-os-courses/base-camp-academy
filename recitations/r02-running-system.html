@@ -49,8 +49,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 02 · Week 2</div>
-    <h1>Two doors into the <span class="accent">kernel</span></h1>
-    <p class="lede">Lectures 01–02 stated two facts. First, a program talks to the kernel only through system calls. Second, the kernel runs in a mode your code cannot enter. In this recitation, you observe both. <code>/proc</code> shows the kernel's own state as files, and <code>strace</code> shows every system call a program makes. The second half is Lab00 help. Lab00 is due <b>Sunday</b>.</p>
+    <h1>Looking at a running <span class="accent">system</span></h1>
+    <p class="lede">In Lectures 01–02, you learned two facts. First, a program can ask the kernel for something only through system calls. Second, the kernel runs in a mode that your code cannot enter. In this recitation, you use two tools to see this on a running system. <code>/proc</code> shows the kernel's own state as files, and <code>strace</code> shows every system call that a program makes. The second half is for Lab00 help, because Lab00 is due <b>Sunday</b>.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of modes and system calls</div>
       <div><b>5–25</b>Worked example with /proc and strace</div>
@@ -90,7 +90,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   </div>
   <div class="sec">
     <ul class="check prose">
-      <li>My VM boots (<code>make smoke</code> passes). If it does not, say so at the start, and your TA comes to you first.</li>
+      <li>My VM boots (<code>make smoke</code> passes). If it does not, tell your TA at the start, and the TA will help you first.</li>
       <li>I have run <code>make check LAB=00-getting-started</code> at least once, even if some lines fail.</li>
       <li>I know which lines fail, and what I have tried.</li>
     </ul>
@@ -107,11 +107,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="code"><span class="ln">mount | grep ' /proc '            <span class="c"># proc on /proc type proc (...)</span></span><span class="ln">ls -l /proc/uptime                <span class="c"># size 0 ...</span></span><span class="ln">cat /proc/uptime                  <span class="c"># ... yet it prints text</span></span><span class="ln">sleep 2; cat /proc/uptime         <span class="c"># and the text changes</span></span></div>
     <div class="note note-key">
       <span class="note-tag">A virtual file system</span>
-      <p>Nothing in <code>/proc</code> is stored anywhere. When you read a file, the kernel generates its contents at that moment from its own data structures. Therefore, the size is 0, and the numbers change. Note that the first number in <code>uptime</code> is the number of seconds since boot.</p>
+      <p>The files in <code>/proc</code> are not stored anywhere. When you read one of them, the kernel generates its contents at that moment from its own data structures. Therefore, the size is 0, and the numbers are different each time. The first number in <code>uptime</code> is the number of seconds since boot.</p>
     </div>
-    <div class="prose"><p>Every process has a directory named by its PID.</p></div>
+    <div class="prose"><p>For every process, there is also a directory here, and its name is the PID of the process.</p></div>
     <div class="code"><span class="ln">sleep 300 &amp;                       <span class="c"># start one in the background; $! is its PID</span></span><span class="ln">ls /proc/$!</span><span class="ln">grep -E '^(State|PPid|Threads)' /proc/$!/status</span><span class="ln">ls -l /proc/$!/fd                 <span class="c"># its open files</span></span><span class="ln">kill %1</span></div>
-    <div class="prose"><p><code>fd</code> holds 0, 1, and 2, and all three point to your terminal. This is because every process starts with standard input, output, and error as <strong>file descriptors</strong> 0, 1, and 2. These are the numbers behind <code>2&gt;&amp;1</code> in R01.</p></div>
+    <div class="prose"><p><code>fd</code> contains 0, 1, and 2, and all three point to your terminal. These numbers are called <strong>file descriptors</strong>. Every process starts with standard input as 0, standard output as 1, and standard error as 2. The numbers in <code>2&gt;&amp;1</code> from R01 are the same file descriptors.</p></div>
   </div>
 </section>
 
@@ -130,27 +130,27 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 330 250" width="320" role="img" aria-label="printf in the C library calls write, which traps into the kernel; the kernel writes to the terminal and returns">
+          <svg class="dia" viewBox="0 0 330 250" width="320" role="img" aria-label="printf in the C library calls write, which traps into the kernel. The kernel writes to the terminal and returns">
             <g id="sc-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 1</span>printf never reaches the kernel, but write does.</figcaption>
+        <figcaption><span class="fno">Fig. 1</span>printf runs in user mode. It calls write, and write enters the kernel.</figcaption>
       </figure>
     </div>
     <div class="prose">
       <ul>
-        <li><code>printf</code> is a <strong>library</strong> function. Only a <code>write</code> to file descriptor 1 reaches the kernel. <code>return 0</code> becomes <code>exit_group(0)</code>.</li>
-        <li>Everything above those lines (<code>execve</code>, <code>mmap</code>, <code>openat</code> of <code>libc.so.6</code>, …) loads the program before <code>main</code> runs.</li>
+        <li><code>printf</code> is a <strong>library</strong> function, so it does not appear in the trace. You see only the <code>write</code> to file descriptor 1 that it makes. The <code>return 0</code> appears as <code>exit_group(0)</code>.</li>
+        <li>The lines above these (<code>execve</code>, <code>mmap</code>, <code>openat</code> of <code>libc.so.6</code>, …) load the program before <code>main</code> runs.</li>
       </ul>
       <p>Now look at a program you did not write.</p>
     </div>
     <div class="code"><span class="ln">strace -o /tmp/u.txt -e trace=openat,read,write,close cat /proc/uptime</span><span class="ln">less /tmp/u.txt                  <span class="c"># q to quit</span></span></div>
     <div class="code"><span class="ln"><span class="c">… ld.so.cache and libc.so.6 (the loader), then ~30 locale files (LC_*): ignore …</span></span><span class="ln hl">openat(AT_FDCWD, "/proc/uptime", O_RDONLY) = 3</span><span class="ln hl">read(3, "1234.56 1180.02\n", 131072)      = 16</span><span class="ln hl">write(1, "1234.56 1180.02\n", 16)         = 16</span><span class="ln hl">read(3, "", 131072)                       = 0</span><span class="ln hl">close(3)                                  = 0</span><span class="ln">close(1)                                  = 0</span><span class="ln">close(2)                                  = 0</span></div>
     <div class="prose">
-      <p>That is all <code>cat</code> does, namely open, read, write, and read again until <code>read</code> returns 0 (end of file). Note that <code>3</code> is the next free descriptor after 0, 1, and 2. Here is one more example.</p>
+      <p>This is all that <code>cat</code> does. It opens the file, reads it, writes what it read, and reads again until <code>read</code> returns 0 (end of file). The file gets descriptor <code>3</code>, because 0, 1, and 2 are already used and 3 is the next free number. Here is one more example.</p>
     </div>
     <div class="code"><span class="ln">strace -c ls / &gt; /dev/null        <span class="c"># a table: which system calls, how many times</span></span></div>
-    <p class="prose">Every use of files, memory, other processes, or the network appears in <code>strace</code>. This is because there is no other door into the kernel.</p>
+    <p class="prose">Every request for files, more memory, other processes, or the network appears in <code>strace</code>, because a program can ask the kernel for these only through system calls.</p>
   </div>
 </section>
 
@@ -158,22 +158,22 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 3</div>
     <h2>Lab00 help</h2>
-    <p class="ch-lede">Lab00 is due Sunday, Jan 17. Bring your failing lines.</p>
+    <p class="ch-lede">Lab00 is due Sunday, Jan 17. Show your TA the lines that fail.</p>
   </div>
   <div class="sec">
     <div class="prose">
-      <p>To debug a failing check, run your script in a live VM, exactly as Step 5 of the Lab00 tutorial describes.</p>
+      <p>To debug a failing check, run your script in a live VM, as described in Step 5 of the Lab00 tutorial.</p>
     </div>
     <div class="code"><span class="ln"><span class="c"># repository root, on the laptop</span></span><span class="ln">SHARE=$PWD/labs/00-getting-started/submit env/run.sh</span><span class="ln"><span class="c"># in the VM</span></span><span class="ln">bash /share/observe.sh</span></div>
     <div class="prose">
-      <p>Compare each line with the format in the header of <code>observe.sh</code>. The format is one <code>KEY=VALUE</code> per line, in order, with nothing extra in the value.</p>
+      <p>Compare each line of your output with the format in the header of <code>observe.sh</code>. There must be one <code>KEY=VALUE</code> per line, in the right order, with nothing extra in the value.</p>
       <p>When the check passes, submit with the commands below.</p>
     </div>
     <div class="code"><span class="ln">git add labs/00-getting-started/submit/observe.sh labs/00-getting-started/submit/report.md</span><span class="ln">git commit -m "Lab00"</span><span class="ln">git push</span><span class="ln">git remote -v        <span class="c"># origin must be YOUR private repository</span></span></div>
-    <p class="prose">Then open your repository on GitHub and check that both files are there. Note that we grade what is on GitHub at the deadline.</p>
+    <p class="prose">Then open your repository on GitHub and check that both files are there, because we grade what is on GitHub at the deadline.</p>
     <div class="note note-key">
       <span class="note-tag">How to ask a good question</span>
-      <p>Show the failing line from <code>make check</code>, what your script printed, and what you already tried. TAs point you to a debugging step. However, they do not tell you which file holds the answer.</p>
+      <p>Show the failing line from <code>make check</code>, what your script printed, and what you already tried. TAs will suggest a debugging step, but they will not tell you which file has the answer.</p>
     </div>
   </div>
 </section>
@@ -182,7 +182,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 4</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">The exit ticket is not graded. Answer each question, then check it.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question, and then check your answer.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
@@ -192,9 +192,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         <div class="q-opts">
           <button type="button" class="q-opt" data-why="openat and close are system calls too, because opening a file needs the kernel's file tables.">Only read and write</button>
           <button type="button" class="q-opt" data-ok>All four</button>
-          <button type="button" class="q-opt" data-why="strace only observes. The calls still trap into the kernel.">None, because strace runs them in user mode</button>
+          <button type="button" class="q-opt" data-why="strace only watches the program. The calls still trap into the kernel.">None, because strace runs them in user mode</button>
         </div>
-        <div class="q-fb ok">Right. Each one is a system call, and therefore each one switches into kernel mode. Between the calls, cat itself runs in user mode.</div>
+        <div class="q-fb ok">Right. Each one is a system call, so each one switches into kernel mode. Between the calls, cat itself runs in user mode.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -203,11 +203,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text"><code>ls -l /proc/uptime</code> says the file's size is 0, yet <code>cat</code> prints text. Why?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="There is no disk behind /proc at all.">The file is compressed on disk.</button>
+          <button type="button" class="q-opt" data-why="The files in /proc are not on any disk.">The file is compressed on disk.</button>
           <button type="button" class="q-opt" data-why="Permissions do not change the reported size.">Only root can see its real size.</button>
-          <button type="button" class="q-opt" data-ok>/proc is a virtual file system, in which the kernel generates the contents when the file is read.</button>
+          <button type="button" class="q-opt" data-ok>/proc is a virtual file system, and the kernel generates the contents when the file is read.</button>
         </div>
-        <div class="q-fb ok">Right. Nothing is stored. Therefore, there is nothing to measure in advance.</div>
+        <div class="q-fb ok">Right. The contents do not exist until you read the file, so the kernel has no size to report before that.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -224,10 +224,10 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <table class="cs">
         <tbody>
           <tr><td>strace ./prog</td><td>Print every system call <code>prog</code> makes, with arguments and return values.</td></tr>
-          <tr><td>strace -o file …</td><td>Write the trace to a file instead of mixing it with the program's output.</td></tr>
+          <tr><td>strace -o file …</td><td>Write the trace to a file, so that it is not mixed with the output of the program.</td></tr>
           <tr><td>strace -e trace=openat,read …</td><td>Trace only the listed system calls.</td></tr>
-          <tr><td>strace -c …</td><td>Print a summary table instead, with the count and time per system call.</td></tr>
-          <tr><td>strace -f …</td><td>Follow child processes as well (useful from Lab01 on).</td></tr>
+          <tr><td>strace -c …</td><td>Print only a summary table with the count and time of each system call.</td></tr>
+          <tr><td>strace -f …</td><td>Also trace the child processes (useful from Lab01 on).</td></tr>
           <tr><td>/proc/&lt;pid&gt;/status</td><td>The state, parent, threads, and memory of a process, in readable form.</td></tr>
           <tr><td>/proc/&lt;pid&gt;/fd/</td><td>The open file descriptors of the process, as links to what they refer to.</td></tr>
           <tr><td>git remote -v</td><td>Where <code>git push</code> sends your work.</td></tr>

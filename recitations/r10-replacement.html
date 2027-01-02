@@ -46,8 +46,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 10 · Week 12</div>
-    <h1>Twelve references, four <span class="accent">verdicts</span></h1>
-    <p class="lede">Lecture 16 compared page-replacement policies on paper. In this recitation, you run them yourself. You trace FIFO, LRU, OPT, and the clock on one reference string with three frames, and every eviction is explained. Specifically, you find the exact reference where FIFO and LRU stop agreeing. The rest of the session is lab help. Lab04 and PS3 are due Sunday, and Lab05 has begun.</p>
+    <h1>Four replacement <span class="accent">policies</span></h1>
+    <p class="lede">In Lecture 16, we compared page-replacement policies. In this recitation, you run them by hand on one reference string with three frames. You trace FIFO, LRU, OPT, and clock, and find out why each policy evicts the page it does. You also find the first reference at which FIFO and LRU choose different victims. We use the rest of the session for lab help. Lab04 and PS3 are due Sunday, and Lab05 has begun.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of replacement policies, devices, and files</div>
       <div><b>5–25</b>Worked example with four traces of one string</div>
@@ -91,7 +91,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   </div>
   <div class="sec">
     <p class="prose" style="font-family:var(--f-mono);font-size:16px">4 5 3 5 3 2 1 5 3 1 2 1 &nbsp;·&nbsp; 3 frames, empty at the start</p>
-    <div class="prose"><p>The first five references are the same for every policy. First, 4, 5, and 3 fill the frames, which takes 3 faults. Then, 5 and 3 hit. Draw a 12-column grid for each policy, and try it before you open the answer.</p></div>
+    <div class="prose"><p>The first five references have the same result with every policy, because no page has to be replaced yet. Pages 4, 5, and 3 go into the empty frames, which causes 3 faults. Then, 5 and 3 are hits. For each policy, draw a grid with 12 columns, one for each reference, and fill it in before you open the answer.</p></div>
   </div>
 </section>
 
@@ -100,7 +100,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <details class="fold"><summary>Trace with 9 faults</summary><div class="prose">
       <div class="grid-wrap" data-alg="fifo"></div>
-      <p>Note reference 11. FIFO evicts <b>1</b>, the oldest arrival. However, 1 is needed at the very next reference.</p>
+      <p>Look at reference 11. FIFO evicts <b>1</b>, because 1 has been in memory for the longest time. However, the next reference needs 1 again, so it causes another fault.</p>
     </div></details>
   </div>
 </section>
@@ -110,7 +110,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <details class="fold"><summary>Trace with 8 faults</summary><div class="prose">
       <div class="grid-wrap" data-alg="lru"></div>
-      <p>The trace is identical to FIFO until reference 11. At that point, 1 was used at reference 10, 3 at 9, and 5 at 8. Therefore, LRU evicts <b>5</b>. As a result, 1 survives, and the last reference hits. FIFO and LRU agree whenever arrival order and use order agree. However, they part ways as soon as an old page is used again.</p>
+      <p>The trace is the same as for FIFO until reference 11. At that point, 1 was last used at reference 10, 3 at 9, and 5 at 8. Therefore, LRU evicts <b>5</b>. Page 1 stays in memory, so the last reference is a hit. FIFO and LRU choose the same victim when the pages were loaded in the same order as they were last used. They choose different victims when an old page has been used again recently.</p>
     </div></details>
   </div>
 </section>
@@ -121,9 +121,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <details class="fold"><summary>Trace with 6 faults</summary><div class="prose">
       <div class="grid-wrap" data-alg="opt"></div>
       <ul>
-        <li>At reference 6 (<code>2</code>), 4 is never used again, 5 is next used at 8, and 3 at 9. Therefore, evict <b>4</b>.</li>
-        <li>At reference 7 (<code>1</code>), 2 is next used at 11, 5 at 8, and 3 at 9. Therefore, evict <b>2</b>.</li>
-        <li>At reference 11 (<code>2</code>), 1 is next used at 12, and 5 and 3 are never used again. Evict <b>5</b>. Note that evicting 3 is equally optimal.</li>
+        <li>At reference 6 (<code>2</code>), 4 is never used again, 5 is next used at 8, and 3 at 9. OPT evicts <b>4</b>, because it is not needed any more.</li>
+        <li>At reference 7 (<code>1</code>), 2 is next used at 11, 5 at 8, and 3 at 9. OPT evicts <b>2</b>, because its next use is the latest.</li>
+        <li>At reference 11 (<code>2</code>), 1 is next used at 12, and 5 and 3 are never used again. OPT evicts <b>5</b> here, but evicting 3 would be equally good.</li>
       </ul>
     </div></details>
   </div>
@@ -134,11 +134,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <details class="fold"><summary>Trace with 8 faults</summary><div class="prose">
       <div class="grid-wrap" data-alg="clock"></div>
-      <p>The reference bit of each frame is shown in its corner, and the blue underline marks the hand. At reference 6, all three bits are 1. The hand clears them in one full sweep, comes back to frame 0, and replaces <b>4</b>. In other words, with every bit set, clock is FIFO. On this string, clock evicts exactly the pages that LRU evicts. However, on other strings it can do better or worse. It is an approximation.</p>
+      <p>The number in the corner of each frame is its reference bit, and the blue underline marks the hand. At reference 6, all three bits are 1. The hand clears them in one full round, comes back to frame 0, and replaces <b>4</b>. This is the same victim as with FIFO, because clock behaves like FIFO when every bit is 1. On this string, clock evicts exactly the same pages as LRU. Clock only approximates LRU, so on other strings it can do better or worse.</p>
     </div></details>
     <div class="note note-key">
-      <span class="note-tag">Scoreboard</span>
-      <p>FIFO 9 · LRU 8 · Clock 8 · OPT 6. OPT is the lower bound. LRU and clock come close to it without knowing the future. You can check your own strings in the <a href="../lectures/16-paging-policy.html#s1-2">Lecture 16 simulator</a>.</p>
+      <span class="note-tag">Results</span>
+      <p>FIFO 9 · LRU 8 · Clock 8 · OPT 6. No policy can have fewer faults than OPT. LRU and clock come close to it, and they do not need to know the future. You can check your own strings in the <a href="../lectures/16-paging-policy.html#s1-2">Lecture 16 simulator</a>.</p>
     </div>
   </div>
 </section>
@@ -152,9 +152,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <div class="prose">
       <ul>
-        <li><b>Lab04 Part 2.</b> To check that your policy is really LRU, trace it by hand on a four-page example, as you did today.</li>
-        <li><b>Lab05 Part 1.</b> Use the raw system calls. Their manual pages are <code>man 2 open</code>, <code>man 2 read</code>, <code>man 2 write</code>, and <code>man 2 lseek</code>. Note that <code>read</code> does not add a <code>'\0'</code>. As Step 2 of the Lab05 tutorial suggests, try your tool on a scratch file, on <code>/proc/version</code>, and on <code>/dev/null</code>.</li>
-        <li><b>Lab05 Part 2</b>, the driver, is the topic of next week's recitation. Read the contract in the skeleton before then.</li>
+        <li><b>Lab04 Part 2.</b> To check that your policy is really LRU, trace it by hand on an example with four pages, as you did today.</li>
+        <li><b>Lab05 Part 1.</b> Use the raw system calls. Their manual pages are <code>man 2 open</code>, <code>man 2 read</code>, <code>man 2 write</code>, and <code>man 2 lseek</code>. <code>read</code> does not add a <code>'\0'</code>. As Step 2 of the Lab05 tutorial suggests, try your tool on a scratch file, on <code>/proc/version</code>, and on <code>/dev/null</code>.</li>
+        <li><b>Lab05 Part 2</b> is the driver, which is the topic of next week's recitation. Before then, read the contract in the skeleton.</li>
       </ul>
     </div>
   </div>
@@ -164,7 +164,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 7</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">Not graded. Answer, then check.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question, then check it.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
@@ -172,12 +172,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">On this string, at which reference do FIFO and LRU first choose different victims?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="At reference 6, both evict 4, because 4 is both the oldest and the least recently used page.">Reference 6</button>
+          <button type="button" class="q-opt" data-why="At reference 6, both evict 4, because 4 was loaded first and was also used least recently.">Reference 6</button>
           <button type="button" class="q-opt" data-why="At reference 8, both evict 3.">Reference 8</button>
           <button type="button" class="q-opt" data-ok>Reference 11, where FIFO evicts 1 and LRU evicts 5</button>
         </div>
-        <div class="q-fb ok">Right. Page 1 is old, but it was just used.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. Page 1 has been in memory for the longest time, but it was used at reference 10.</div>
+        <div class="q-fb no">Not quite. Compare the rows with the evicted pages in the two traces.</div>
       </div>
     </div>
     <div class="quiz" data-quiz>
@@ -186,11 +186,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         <div class="q-text">Three frames all have reference bit 1, and the clock hand is at frame 0. A fault occurs. Which frame is replaced?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>Frame 0, after the hand clears all three bits</button>
-          <button type="button" class="q-opt" data-why="The hand sweeps forward from frame 0 and comes back to it.">Frame 2</button>
-          <button type="button" class="q-opt" data-why="The clock always finds a victim. In the worst case, the hand goes around once.">None of them</button>
+          <button type="button" class="q-opt" data-why="The hand starts at frame 0, moves forward, and comes back to frame 0 first.">Frame 2</button>
+          <button type="button" class="q-opt" data-why="Clock always finds a victim. In the worst case, the hand goes around once.">None of them</button>
         </div>
-        <div class="q-fb ok">Right. With every bit set, clock behaves like FIFO.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. When every bit is 1, clock behaves like FIFO.</div>
+        <div class="q-fb no">Not quite. Look at reference 6 in Part 5.</div>
       </div>
     </div>
   </div>
@@ -205,12 +205,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="table-wrap">
       <table class="cs">
         <tbody>
-          <tr><td>FIFO</td><td>Evict the page loaded earliest.</td></tr>
-          <tr><td>LRU</td><td>Evict the page whose last use is oldest.</td></tr>
+          <tr><td>FIFO</td><td>Evict the page that was loaded earliest.</td></tr>
+          <tr><td>LRU</td><td>Evict the page that has been unused for the longest time.</td></tr>
           <tr><td>OPT</td><td>Evict the page whose next use is farthest away (or never).</td></tr>
-          <tr><td>Clock</td><td>At the hand, if the bit is 1, clear it and move on. If the bit is 0, evict the page. New and referenced pages get bit 1.</td></tr>
-          <tr><td>open/read/write/lseek/close</td><td>The five file system calls, in section 2 of the manual.</td></tr>
-          <tr><td>lseek(fd, 0, SEEK_CUR)</td><td>It returns the current offset. In other words, it works as "tell".</td></tr>
+          <tr><td>Clock</td><td>At the hand, if the bit is 1, clear it and move on. If the bit is 0, evict the page. The bit becomes 1 when a page is loaded or referenced.</td></tr>
+          <tr><td>open/read/write/lseek/close</td><td>The five system calls for files. They are in section 2 of the manual.</td></tr>
+          <tr><td>lseek(fd, 0, SEEK_CUR)</td><td>Returns the current offset without changing it, like "tell".</td></tr>
         </tbody>
       </table>
     </div>

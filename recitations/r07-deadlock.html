@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deadlock by Hand · R07</title>
-<meta name="description" content="CSCI 3753 Recitation 07, covering the Banker's safety and request algorithms on a new state, a request that must wait although the resources are free, deciding whether a cycle in a resource-allocation graph is a deadlock, and Lab03 help.">
+<meta name="description" content="CSCI 3753 Recitation 07 practices the Banker's safety and request algorithms on a new state. One request must wait although the resources are free. You also decide whether a cycle in a resource-allocation graph is a deadlock, and get Lab03 help.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -46,8 +46,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 07 · Week 7</div>
-    <h1>Free, and still <span class="accent">refused</span></h1>
-    <p class="lede">Lecture 12 presents two ways to reason about deadlock, namely the Banker's algorithm, which keeps the system safe, and resource-allocation graphs, which show which thread waits for which resource. In this recitation, you run both by hand on new examples. One of them is a request that the Banker's algorithm refuses although the resource is free. The rest of the session is Lab03 help, because Lab03 is due Feb 28.</p>
+    <h1>Deadlock by <span class="accent">hand</span></h1>
+    <p class="lede">In Lecture 12, we learned two ways to reason about deadlock. The Banker's algorithm keeps the system in a safe state, and a resource-allocation graph shows which thread waits for which resource. In this recitation, you work through both by hand on new examples. In one of them, the Banker's algorithm refuses a request although the resource is free, and you will see why. The rest of the session is Lab03 help, because Lab03 is due Feb 28.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of classic problems, four conditions, safe states</div>
       <div><b>5–25</b>Worked example on the Banker's algorithm, then two graphs</div>
@@ -81,17 +81,17 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <section class="chapter" id="a">
   <div class="ch-head">
     <div class="ch-no">Part 1 · follow along</div>
-    <h2>Banker's algorithm on a fresh state</h2>
-    <p class="ch-lede">The total instances are A = 8, B = 6, C = 7.</p>
+    <h2>Banker's algorithm on a new state</h2>
+    <p class="ch-lede">The system has three resource types. In total, there are A = 8, B = 6, C = 7 instances.</p>
   </div>
   <div class="sec">
     <table class="t">
       <thead><tr><th></th><th>Allocation A B C</th><th>Max A B C</th></tr></thead>
       <tbody><tr><td>T0</td><td>1 1 0</td><td>5 3 3</td></tr><tr><td>T1</td><td>1 1 2</td><td>2 2 3</td></tr><tr><td>T2</td><td>2 0 2</td><td>5 4 3</td></tr><tr><td>T3</td><td>2 3 2</td><td>3 4 4</td></tr></tbody>
     </table>
-    <div class="prose" style="margin-top:1em"><p>First, compute Available and the Need of each thread. Second, run the safety algorithm. Which thread can finish first?</p></div>
+    <div class="prose" style="margin-top:1em"><p>First, compute Available and the Need of each thread. Then run the safety algorithm. Which thread can finish first?</p></div>
     <details class="fold"><summary>Available, Need, and the safe sequence</summary><div class="prose">
-      <p><b>Available</b> = (8 6 7) − (6 5 6) = <b>(2 1 1)</b>. <b>Need</b> = Max − Allocation, which gives T0 (4 2 3), T1 (1 1 1), T2 (3 4 1), T3 (1 1 2).</p>
+      <p>The Allocation rows add up to (6 5 6), so <b>Available</b> = (8 6 7) − (6 5 6) = <b>(2 1 1)</b>. <b>Need</b> = Max − Allocation, which gives T0 (4 2 3), T1 (1 1 1), T2 (3 4 1), T3 (1 1 2).</p>
       <table class="t">
         <thead><tr><th>step</th><th>pick</th><th>Need ≤ Work?</th><th>Work after</th></tr></thead>
         <tbody>
@@ -102,22 +102,22 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
           <tr><td>4</td><td>T2</td><td>(3 4 1) ≤ (6 6 5)</td><td>8 6 7 = the total ✓</td></tr>
         </tbody>
       </table>
-      <p>The state is safe, with the sequence <b>⟨T1, T3, T0, T2⟩</b>.</p>
+      <p>Every thread can finish, so the state is safe, and the safe sequence is <b>⟨T1, T3, T0, T2⟩</b>.</p>
     </div></details>
-    <div class="prose" style="margin-top:1em"><p>Next, decide each of four requests. Each request is made against the original state.</p></div>
-    <details class="fold"><summary>The four verdicts</summary><div class="prose">
+    <div class="prose" style="margin-top:1em"><p>Next, look at the four requests in the table below, and decide each one before you read its result. Each request is made in the original state.</p></div>
+    <details class="fold"><summary>The four requests and their results</summary><div class="prose">
       <div class="table-wrap">
         <table class="t">
           <thead><tr><th>request</th><th>≤ Need?</th><th>≤ Available (2 1 1)?</th><th>pretend, then safe?</th><th>result</th></tr></thead>
           <tbody>
             <tr><td>T1 (0 1 0)</td><td>yes</td><td>yes</td><td>Available → (2 0 1), and ⟨T1, T3, T0, T2⟩ still works</td><td class="ok">granted</td></tr>
-            <tr class="hot"><td>T0 (0 0 1)</td><td>yes</td><td>yes</td><td>Available → (2 1 0), but every Need needs at least one C, and none is left</td><td class="no">wait (unsafe)</td></tr>
+            <tr class="hot"><td>T0 (0 0 1)</td><td>yes</td><td>yes</td><td>Available → (2 1 0), but every thread still needs at least one C, and none is left</td><td class="no">wait (unsafe)</td></tr>
             <tr><td>T2 (3 0 0)</td><td>yes</td><td>no, A 3 &gt; 2</td><td>—</td><td class="no">wait (not available)</td></tr>
             <tr><td>T3 (2 0 0)</td><td>no, Need is (1 1 2)</td><td>—</td><td>—</td><td class="no">error (over its max)</td></tr>
           </tbody>
         </table>
       </div>
-      <p>Note the request of T0 in particular. One instance of C is free, and T0 is allowed to ask for it. However, T0 must still wait, because granting the request would leave no thread able to finish. In other words, the Banker's algorithm refuses to enter an unsafe state even when the resources are free.</p>
+      <p>Look at the request of T0 again. One instance of C is free, and T0 is allowed to ask for it. However, T0 must still wait, because after granting the request no thread would be able to finish. The Banker's algorithm never enters an unsafe state, even when the resources are free.</p>
     </div></details>
   </div>
 </section>
@@ -136,7 +136,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
           <li>T2 holds one R2, requests R3.</li>
           <li>T3 holds one R2 and R3, requests R1.</li>
         </ul>
-        <p><b>Graph 2.</b> The same, but R2 has <b>3</b> instances, and a fourth thread <b>T4 holds one R2</b> and requests nothing.</p>
+        <p><b>Graph 2.</b> This is the same as graph 1, but R2 has <b>3</b> instances, and a fourth thread <b>T4 holds one R2</b> and requests nothing.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame"><svg class="dia" id="g-svg" viewBox="0 0 380 260" width="360" role="img" aria-label="Resource-allocation graph"></svg></div>
@@ -144,16 +144,16 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       </figure>
     </div>
     <details class="fold"><summary>Graph 1. Find the cycles, then reduce</summary><div class="prose">
-      <p>The cycles are T1 → R2 → T2 → R3 → T3 → R1 → T1 and T1 → R2 → T3 → R1 → T1. The free instances are R1 0, R2 0, R3 0. No request can be met. Therefore, <b>T1, T2, and T3 are deadlocked</b>.</p>
+      <p>There are two cycles, T1 → R2 → T2 → R3 → T3 → R1 → T1 and T1 → R2 → T3 → R1 → T1. The free instances are R1 0, R2 0, R3 0, so no request can be met and no thread can finish. Therefore, <b>T1, T2, and T3 are deadlocked</b>.</p>
     </div></details>
-    <details class="fold"><summary>Graph 2. Same cycles, so reduce</summary><div class="prose">
+    <details class="fold"><summary>Graph 2. The cycles are the same, so reduce</summary><div class="prose">
       <ol>
         <li>T4 requests nothing, so it finishes and frees an R2.</li>
         <li>T1 gets that R2, finishes, and frees R1 and R2.</li>
         <li>T3 gets R1, finishes, and frees R2 and R3.</li>
         <li>T2 gets R3 and finishes.</li>
       </ol>
-      <p><b>No deadlock.</b> With several instances per resource, a cycle is necessary but not sufficient for deadlock. As such, you reduce the graph to decide. In contrast, with one instance per resource, a cycle is a deadlock.</p>
+      <p><b>No deadlock.</b> All four threads can finish, although the graph has cycles. When resources have several instances, a cycle is necessary but not sufficient for deadlock, so you have to reduce the graph to decide. When every resource has one instance, a cycle is always a deadlock.</p>
     </div></details>
   </div>
 </section>
@@ -167,10 +167,10 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <div class="prose">
       <ul>
-        <li>If your stress test hangs, the cause is a deadlock or a lost wakeup. Deadlock is today's topic, and lost wakeups are the topic of R06. For each sleeping thread, state what it waits for and which thread could wake it.</li>
-        <li>Build the harness with ThreadSanitizer as in R06. Then read the first report carefully.</li>
-        <li><b>PS2</b> is due Sunday, Feb 21. For PS2, TAs explain only rules and definitions.</li>
-        <li><b>Midterm</b>, Tue Mar 2, 60 minutes. It covers Lectures 01–12 and the matching textbook chapters. Every question is a modified version of a question in PS1 or PS2, so practice with these two problem sets.</li>
+        <li>If your stress test hangs, the cause is a deadlock (today's topic) or a lost wakeup (R06). For each sleeping thread, say what it waits for and which thread could wake it.</li>
+        <li>Build the harness with ThreadSanitizer as in R06, and read the first report carefully.</li>
+        <li><b>PS2</b> is due Sunday, Feb 21. TAs explain only rules and definitions for PS2.</li>
+        <li>The <b>midterm</b> is on Tue Mar 2 and takes 60 minutes. It covers Lectures 01–12 and the matching textbook chapters. Every question is a modified version of a question in PS1 or PS2, so practice with these two problem sets.</li>
       </ul>
     </div>
   </div>
@@ -180,7 +180,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 4</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">Not graded. Answer, then check.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question first, and then check your answer.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
@@ -188,11 +188,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">A request is ≤ Need and ≤ Available, but granting it would leave the system unsafe. What does the Banker's algorithm do?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="An unsafe state is not yet a deadlock. However, avoidance does not take the risk.">Grants it, because the resources are free.</button>
+          <button type="button" class="q-opt" data-why="An unsafe state is not yet a deadlock, but it can become one, and the Banker's algorithm does not take this risk.">Grants it, because the resources are free.</button>
           <button type="button" class="q-opt" data-ok>Makes the thread wait and keeps the old state.</button>
-          <button type="button" class="q-opt" data-why="The request is within the thread's maximum, so nothing is wrong with it.">Reports an error.</button>
+          <button type="button" class="q-opt" data-why="The algorithm reports an error only when a request is larger than Need. This request is within the thread's maximum.">Reports an error.</button>
         </div>
-        <div class="q-fb ok">Right. This is the T0 (0 0 1) case.</div>
+        <div class="q-fb ok">Right. This is what happened to the request T0 (0 0 1).</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -201,11 +201,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">A resource-allocation graph with several instances per resource type has a cycle. Is the system deadlocked?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is true only when every resource has a single instance.">Yes, always.</button>
+          <button type="button" class="q-opt" data-why="This is true only when every resource type has a single instance.">Yes, always.</button>
           <button type="button" class="q-opt" data-ok>Not necessarily. Reduce the graph to find out.</button>
-          <button type="button" class="q-opt" data-why="A deadlock requires a cycle, so a cycle can be a deadlock.">No, never.</button>
+          <button type="button" class="q-opt" data-why="A deadlock always has a cycle, so a graph with a cycle may have a deadlock.">No, never.</button>
         </div>
-        <div class="q-fb ok">Right. This is graph 2.</div>
+        <div class="q-fb ok">Right. Graph 2 is an example. It has cycles but no deadlock.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -221,13 +221,13 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="table-wrap">
       <table class="cs">
         <tbody>
-          <tr><td>four conditions</td><td>Mutual exclusion, hold and wait, no preemption, and circular wait, all at once.</td></tr>
+          <tr><td>four conditions</td><td>Mutual exclusion, hold and wait, no preemption, and circular wait. A deadlock needs all of them at once.</td></tr>
           <tr><td>Available</td><td>Total − sum of Allocation.</td></tr>
           <tr><td>Need</td><td>Max − Allocation.</td></tr>
-          <tr><td>safety algorithm</td><td>Repeatedly pick an unfinished thread with Need ≤ Work, and set Work += its Allocation. The state is safe if all threads finish.</td></tr>
-          <tr><td>request algorithm</td><td>Request ≤ Need, else error. Request ≤ Available, else wait. Pretend and run safety. Unsafe → wait.</td></tr>
-          <tr><td>graph reduction</td><td>Let any thread whose requests can be met finish and free its resources. Whoever is left is deadlocked.</td></tr>
-          <tr><td>cycle</td><td>With one instance per type, it is a deadlock. With several, it may be one, so reduce the graph.</td></tr>
+          <tr><td>safety algorithm</td><td>Pick an unfinished thread with Need ≤ Work, and add its Allocation to Work. Repeat this until no such thread is left. The state is safe if all threads finish.</td></tr>
+          <tr><td>request algorithm</td><td>If Request ≤ Need is false, it is an error. If Request ≤ Available is false, the thread waits. Otherwise, pretend to grant the request and run the safety algorithm. If the state is unsafe, the thread waits.</td></tr>
+          <tr><td>graph reduction</td><td>Find a thread whose requests can be met, let it finish, and free its resources. Repeat this. The threads that are left are deadlocked.</td></tr>
+          <tr><td>cycle</td><td>With one instance per type, a cycle is a deadlock. With several instances, it may be a deadlock, so reduce the graph.</td></tr>
         </tbody>
       </table>
     </div>

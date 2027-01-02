@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monitors · L10</title>
-<meta name="description" content="CSCI 3753 Lecture 10, interactive edition, covering monitors, condition variables, Hoare and Mesa signaling, condition variables vs semaphores, priority waits, complex conditions, and POSIX condition variables.">
+<meta name="description" content="CSCI 3753 Lecture 10, interactive edition. It covers monitors, condition variables, Hoare and Mesa signaling, condition variables vs semaphores, priority waits, complex conditions, and POSIX condition variables.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -72,8 +72,8 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 10 · Interactive notes</div>
-    <h1>Let the language hold the <span class="accent">lock</span></h1>
-    <p class="lede">Lecture 09 showed how one misplaced P or V breaks a program. A monitor moves the locking into the language. Specifically, shared data is reachable only through the monitor's functions, and only one thread runs them at a time. For waiting, a monitor adds condition variables. They look like semaphores. However, they have no memory, and this difference determines how you must use them.</p>
+    <h1>Monitors and condition <span class="accent">variables</span></h1>
+    <p class="lede">In Lecture 09, one misplaced P or V was enough to break a program. With a monitor, the programming language does the locking for you. The shared data can be used only through the monitor's functions, and only one thread runs these functions at a time. Threads also need to wait for each other, so a monitor adds condition variables. They look like semaphores, but they do not remember a signal that arrives when nobody is waiting, and this affects the code you write.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">semaphores, P and V, the bounded buffer</span><span>from Lecture 09.</span>
     </div>
@@ -89,7 +89,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <p class="rail-title">Contents</p>
     <a href="#ch0"><span class="n">0</span>Monitors</a>
     <a href="#ch1"><span class="n">1</span>Condition variables</a>
-    <a href="#ch2"><span class="n">2</span>Inside and beyond</a>
+    <a href="#ch2"><span class="n">2</span>Implementation and priority</a>
     <a href="#ch3"><span class="n">3</span>Complex conditions, POSIX</a>
     <a href="#tail"><span class="n">∎</span>Summary · Glossary</a>
   </nav>
@@ -99,7 +99,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <nav>
         <a href="#ch0"><span class="n">0</span>Monitors</a>
         <a href="#ch1"><span class="n">1</span>Condition variables</a>
-        <a href="#ch2"><span class="n">2</span>Inside and beyond</a>
+        <a href="#ch2"><span class="n">2</span>Implementation and priority</a>
         <a href="#ch3"><span class="n">3</span>Complex conditions, POSIX</a>
         <a href="#tail"><span class="n">∎</span>Summary · Glossary</a>
       </nav>
@@ -110,16 +110,16 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Monitors</h2>
-    <p class="ch-lede">Let the compiler insert the P and V for you.</p>
+    <p class="ch-lede">A monitor is a language construct in which the compiler inserts P and V for you.</p>
   </div>
 
   <div class="sec" id="s0-1">
-    <h3><span class="sec-no">0.1</span>Why a higher-level tool</h3>
+    <h3><span class="sec-no">0.1</span>Why we need monitors</h3>
     <div class="prose">
       <ul>
-        <li>Semaphores can deadlock or break mutual exclusion through simple programming errors, such as a missing P or V, a misordered pair, or a duplicated call (Lecture 09, §2.3).</li>
-        <li>A <strong>monitor</strong> is a higher-level synchronization construct that essentially automates the insertion of P and V.</li>
-        <li>Underneath, the compiler or runtime may implement monitors using semaphores and mutex locks.</li>
+        <li>With semaphores, a simple programming error can cause a deadlock or break mutual exclusion. Examples are a missing P or V, a pair in the wrong order, or a duplicated call (Lecture 09, §2.3).</li>
+        <li>A <strong>monitor</strong> is a higher-level synchronization construct that avoids these errors, because P and V are inserted automatically.</li>
+        <li>The compiler or the runtime may still use semaphores and mutex locks to implement the monitor.</li>
       </ul>
     </div>
   </div>
@@ -129,10 +129,10 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>A monitor is declared somewhat like a C++ class, with shared variables, functions, and initialization code.</li>
-          <li>It guarantees that <strong>only one thread at a time is active inside the monitor</strong>. You never write the locking yourself.</li>
-          <li>Implicitly, it defines a lock, <code>semaphore mutex = 1</code>, and wraps each function body in <code>P(mutex)</code> … <code>V(mutex)</code>.</li>
-          <li>The monitor's variables can be accessed <strong>only by its own functions</strong>, and each function uses only those variables and its parameters. As such, no thread can reach the shared data without the lock.</li>
+          <li>A monitor is declared somewhat like a C++ class. It contains shared variables, functions, and initialization code.</li>
+          <li>It guarantees that <strong>only one thread at a time is active inside the monitor</strong>, so you never write the locking yourself.</li>
+          <li>To provide this guarantee, the monitor has a hidden lock, <code>semaphore mutex = 1</code>. The compiler puts <code>P(mutex)</code> before the body of each function and <code>V(mutex)</code> after it.</li>
+          <li>The monitor's variables can be accessed <strong>only by its own functions</strong>, and each function uses only those variables and its parameters. Because every function takes the lock first, no thread can reach the shared data without the lock.</li>
         </ul>
       </div>
       <div class="code"><span class="ln"><span class="kw">monitor</span> monitor_name {</span><span class="ln">    <span class="c">// shared local variables</span></span><span class="ln">    <span class="kw">function</span> f1(…) {…}</span><span class="ln">    <span class="kw">function</span> f2(…) {…}</span><span class="ln">    …</span><span class="ln">    initialization code(…) {…}</span><span class="ln">}</span><span class="ln"> </span><span class="ln"><span class="c">// what the compiler makes of each fj</span></span><span class="ln"><span class="kw">function</span> fj(…) {</span><span class="ln hl">    P(mutex);</span><span class="ln">    <span class="c">// critical code</span></span><span class="ln hl">    V(mutex);</span><span class="ln">}</span></div>
@@ -148,9 +148,9 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   </div>
 
   <div class="sec" id="s0-3">
-    <h3><span class="sec-no">0.3</span>What got lost</h3>
+    <h3><span class="sec-no">0.3</span>Why a monitor needs condition variables</h3>
     <div class="prose">
-      <p>So far, a monitor provides mutual exclusion and hides P and V. However, a semaphore can do one more thing, namely <strong>enforce order</strong>. One process can sleep in P until another process calls V. In contrast, a plain monitor has no way for a process to sleep while it waits for a signal. Note that processes often need to wait until some condition holds, such as data being ready or a queue having space. Therefore, monitors are extended with <strong>condition variables</strong>.</p>
+      <p>So far, a monitor provides mutual exclusion and hides P and V. However, a semaphore can also <strong>enforce order</strong>, because one process can sleep in P until another process calls V. A plain monitor gives a process no way to sleep until it gets a signal. Processes often need this, for example to wait until data is ready or until a queue has space. Therefore, monitors are extended with <strong>condition variables</strong>.</p>
     </div>
   </div>
 
@@ -160,11 +160,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">Why must a monitor's variables be accessible only through its functions?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Speed is not the point. The lock is.">So the compiler can optimize them.</button>
+          <button type="button" class="q-opt" data-why="The reason is not speed. The rule makes sure that a thread always holds the lock when it uses the variables.">So the compiler can optimize them.</button>
           <button type="button" class="q-opt" data-ok>Every access then happens inside a function, and so under the monitor's implicit lock.</button>
-          <button type="button" class="q-opt" data-why="Visibility and mutual exclusion are separate. The point is that no access can bypass the lock.">To hide them from other monitors.</button>
+          <button type="button" class="q-opt" data-why="Hiding a variable and protecting it with a lock are two different things. The rule is needed so that no access can bypass the lock.">To hide them from other monitors.</button>
         </div>
-        <div class="q-fb ok">Right. Encapsulation is what makes the automatic locking complete.</div>
+        <div class="q-fb ok">Right. The variables can be reached only through the functions, and every function takes the lock, so the automatic locking covers every access.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -181,16 +181,16 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Condition variables</h2>
-    <p class="ch-lede">A named queue inside the monitor for "wait until something is true".</p>
+    <p class="ch-lede">A condition variable is a named queue inside the monitor, where a thread sleeps until some condition is true.</p>
   </div>
 
   <div class="sec" id="s1-1">
     <h3><span class="sec-no">1.1</span>wait, signal, queue</h3>
     <div class="prose">
-      <p>A condition variable adds an ordering mechanism to the monitor's mutual exclusion. One task waits until a condition is true. A second task makes the condition true and signals the waiting task to proceed. A condition variable <code>y</code> has the three operations below.</p>
+      <p>The monitor already provides mutual exclusion, and a condition variable adds a way to control the order of tasks. One task waits until a condition is true. A second task makes the condition true and signals the first task, so that it can continue. A condition variable <code>y</code> has the three operations below.</p>
       <ul>
-        <li><code>y.wait()</code> <strong>blocks the caller</strong> and releases the monitor so that other processes can enter. Many processes can be suspended on one condition, and they are typically released in FIFO order.</li>
-        <li><code>y.signal()</code> <strong>resumes exactly one</strong> suspended process. If no process is waiting, it has <strong>no effect</strong>.</li>
+        <li><code>y.wait()</code> <strong>blocks the caller</strong>. It also releases the monitor, so that another process can enter and make the condition true. Many processes can wait on one condition, and they are typically released in FIFO order.</li>
+        <li><code>y.signal()</code> <strong>resumes exactly one</strong> of the waiting processes. If no process is waiting, it has <strong>no effect</strong>.</li>
         <li><code>y.queue()</code> returns true if at least one process is blocked on <code>y</code>.</li>
       </ul>
     </div>
@@ -200,8 +200,8 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <h3><span class="sec-no">1.2</span>Making S1 happen before S2</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Suppose P1 must run statement S1 before P2 runs S2. Put the two statements in a monitor with functions F1, called by P1, and F2, called by P2. The monitor also has a condition variable <code>x</code> and a boolean <code>done = FALSE</code>.</p>
-        <p>The flag is necessary because a condition variable has no value to initialize. If F1 runs first, its signal finds no waiter and is lost. The flag records that S1 has already happened, so F2 does not wait at all. Note that the check and the wait are both inside the monitor. Therefore, no other thread can run between them.</p>
+        <p>Suppose P1 must run statement S1 before P2 runs S2. We put S1 in a monitor function F1, which P1 calls, and S2 in a function F2, which P2 calls. The monitor also has a condition variable <code>x</code> and a boolean <code>done = FALSE</code>, which we call the flag.</p>
+        <p>The flag is necessary because a condition variable has no value that could record what has happened. If F1 runs first, nobody is waiting yet, so its signal is lost. When F2 runs later, it reads the flag, sees that S1 has already run, and does not wait. No other thread can run between the check and the wait, because both are inside the monitor.</p>
       </div>
       <div class="code"><span class="ln"><span class="kw">monitor</span> Order {</span><span class="ln">  <span class="kw">boolean</span> done = FALSE;</span><span class="ln">  <span class="kw">condition</span> x;</span><span class="ln">  F1() {             <span class="c">// P1</span></span><span class="ln">    S1;</span><span class="ln">    done = TRUE;</span><span class="ln">    x.signal();</span><span class="ln">  }</span><span class="ln">  F2() {             <span class="c">// P2</span></span><span class="ln">    <span class="kw">if</span> (!done)</span><span class="ln">      x.wait();</span><span class="ln">    S2;</span><span class="ln">  }</span><span class="ln">}</span></div>
     </div>
@@ -210,12 +210,12 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="sec" id="s1-3">
     <h3><span class="sec-no">1.3</span>Who runs after a signal?</h3>
     <div class="prose">
-      <p>When P signals and Q was waiting, both could continue. However, only one of them may be active in the monitor. There are two classic answers to which one runs.</p>
+      <p>Suppose Q is waiting and P signals. Now both of them could continue, but only one thread may be active in the monitor. There are two classic rules for which one runs.</p>
       <ul>
-        <li><strong>Signal-and-wait (Hoare).</strong> Q runs <em>immediately</em>, and P waits until Q leaves or waits. As a result, Q is guaranteed that the condition still holds.</li>
-        <li><strong>Signal-and-continue (Mesa).</strong> P keeps running, and Q goes back to the entry queue and competes to re-enter. By the time Q runs, <strong>another thread may have changed the condition</strong>. Java, C#, and POSIX threads use this rule.</li>
+        <li><strong>Signal-and-wait (Hoare).</strong> Q runs <em>immediately</em>, and P waits until Q leaves the monitor or waits again. No other thread can enter the monitor before Q runs, so Q is guaranteed that the condition still holds.</li>
+        <li><strong>Signal-and-continue (Mesa).</strong> P keeps running. Q goes back to the entry queue and competes with other threads to enter the monitor again. By the time Q runs, <strong>another thread may have changed the condition</strong>. Java, C#, and POSIX threads use this rule.</li>
       </ul>
-      <p>Under Mesa semantics, a woken thread must re-check its condition. Therefore, waits belong in a <code>while</code> loop, not in an <code>if</code>. The widget below shows this with two consumers and one producer on a monitor that counts items.</p>
+      <p>The two rules are also called Hoare semantics and Mesa semantics. Under Mesa semantics, a thread that wakes up must check its condition again, so you put the wait in a <code>while</code> loop and not in an <code>if</code>. The widget below shows what happens in both cases. It has two consumers and one producer, and the monitor counts the available items.</p>
     </div>
     <div class="widget" id="mn-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">A monitor with one condition, <code>x</code> = "an item is available"</span><button class="w-reset" type="button" id="mn-reset">Reset</button></div>
@@ -230,7 +230,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       </div>
       <div class="readout" id="mn-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Step the threads yourself, or run the scenario. In the scenario, C1 waits, P enters and adds an item, C2 arrives and queues, and P signals. Under Hoare semantics, the signaler waits in the "urgent" queue, which is admitted ahead of the entry queue.</p>
+    <p class="small muted prose read-only">Step the threads yourself, or run the scenario. In the scenario, C1 waits, P enters and adds an item, C2 arrives and joins the entry queue, and then P signals. Under Hoare semantics, the thread that signaled waits in the "urgent" queue, and threads in this queue enter the monitor before threads in the entry queue.</p>
   </div>
 
   <div class="sec" id="q1">
@@ -239,12 +239,12 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">Under Mesa semantics, why is <code>if (count == 0) x.wait();</code> wrong?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="wait works. The problem is what happens after it returns.">x.wait() never returns under Mesa.</button>
+          <button type="button" class="q-opt" data-why="x.wait() does return. The problem is that the thread then continues without testing the condition again.">x.wait() never returns under Mesa.</button>
           <button type="button" class="q-opt" data-ok>Between the signal and the moment the waiter re-enters, another thread can take the item. The waiter must test again.</button>
-          <button type="button" class="q-opt" data-why="if and while test the condition the same way the first time. The difference appears after waking.">if does not hold the monitor lock.</button>
+          <button type="button" class="q-opt" data-why="The thread holds the lock in both versions, and the first test is the same. The difference is what the thread does after it wakes up.">if does not hold the monitor lock.</button>
         </div>
-        <div class="q-fb ok">Right. The signal is a hint that the condition may be true, not a guarantee. Note that POSIX also allows spurious wakeups, which is one more reason for while.</div>
-        <div class="q-fb no">Not quite. Run the scenario with Mesa and if.</div>
+        <div class="q-fb ok">Right. After a signal, the condition may be true, but this is not guaranteed. POSIX also allows a wait to return without a matching signal, which is called a spurious wakeup. This is one more reason to use while.</div>
+        <div class="q-fb no">Not quite. Run the scenario with Mesa and if, and watch who takes the item.</div>
       </div>
     </div>
   </div>
@@ -254,15 +254,15 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <div class="pair">
       <div class="note note-key" style="margin:0">
         <span class="note-tag">signal</span>
-        <p><b>C.signal</b> has no effect if no thread is waiting. A condition variable is not really a variable, because it has <strong>no value</strong>. In contrast, <b>S.signal</b> (V) has an effect whether or not any process waits, because the semaphore keeps a <strong>memory</strong> in its count.</p>
+        <p>Let C be a condition variable and S a semaphore. <b>C.signal</b> has no effect if no thread is waiting. A condition variable is not really a variable, because it has <strong>no value</strong> in which it could save the signal. <b>S.signal</b> (V) has an effect even if no process is waiting, because the semaphore adds the signal to its count. The count is its <strong>memory</strong>.</p>
       </div>
       <div class="note note-key" style="margin:0">
         <span class="note-tag">wait</span>
-        <p><b>S.wait</b> (P) checks its condition and blocks only if necessary. The condition is built in, but it is limited to a counter. Further, the caller does not need to re-check after P returns. In contrast, <b>C.wait</b> never checks anything, and it always blocks. The programmer defines the condition outside the condition variable, and the monitor's lock protects it.</p>
+        <p><b>S.wait</b> (P) checks its condition and blocks only if necessary. This condition is built in, and it can only be about a counter. After P returns, the caller does not need to check again. <b>C.wait</b> never checks anything, and it always blocks. You write the condition yourself with other variables, and the monitor's lock protects them.</p>
       </div>
     </div>
     <div class="widget" id="sw-w" style="margin-top:1.2em">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">What if the signal comes first?</span><button class="w-reset" type="button" id="sw-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">What happens if the signal comes first</span><button class="w-reset" type="button" id="sw-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Tool" id="sw-k"><button type="button" data-k="cv">condition variable</button><button type="button" data-k="sem">semaphore = 0</button><button type="button" data-k="flag">CV + flag in a monitor</button></span>
       </div>
@@ -280,11 +280,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">Task 2 calls <code>x.signal()</code> on a condition variable while no one is waiting. Later Task 1 calls <code>x.wait()</code>. What happens?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is what a semaphore would do. A condition variable keeps no count.">Task 1 returns immediately, using the saved signal.</button>
+          <button type="button" class="q-opt" data-why="A semaphore would do this, because it counts signals. A condition variable keeps no count.">Task 1 returns immediately, using the saved signal.</button>
           <button type="button" class="q-opt" data-ok>Task 1 blocks, and without another signal it waits forever.</button>
-          <button type="button" class="q-opt" data-why="Signaling with no waiter is legal. It just does nothing.">Task 2's signal was an error.</button>
+          <button type="button" class="q-opt" data-why="It is legal to signal when nobody is waiting. The call simply has no effect.">Task 2's signal was an error.</button>
         </div>
-        <div class="q-fb ok">Right. That is why a condition wait always goes with a state variable that is checked first.</div>
+        <div class="q-fb ok">Right. For this reason, a condition variable is always used together with a state variable, and a thread checks this variable before it waits.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -292,7 +292,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
 
   <div class="ch-nav">
     <a href="#ch0">Back<b>0 · Monitors</b></a>
-    <a href="#ch2">Next<b>2 · Inside and beyond</b></a>
+    <a href="#ch2">Next<b>2 · Implementation and priority</b></a>
   </div>
 </section>
 
@@ -300,29 +300,29 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
 <section class="chapter" id="ch2">
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
-    <h2>Inside and beyond</h2>
-    <p class="ch-lede">How monitors are built from semaphores, and how to pick which waiter wakes.</p>
+    <h2>Implementation and priority waits</h2>
+    <p class="ch-lede">How to build a monitor from semaphores, and how to choose which waiting process is resumed first.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Condition variables from semaphores</h3>
     <div class="prose">
-      <p>A Hoare-style monitor can be built from semaphores. Each monitor has two semaphores and one count. The semaphore <code>mutex</code> is for entry. The semaphore <code>next</code> is where signalers wait while the thread they woke runs. The count <code>next_count</code> is the number of those signalers. In addition, each condition <code>x</code> gets its own semaphore and count.</p>
+      <p>We can build a Hoare-style monitor from semaphores. Each monitor has two semaphores and one count. A thread waits on the semaphore <code>mutex</code> to enter the monitor. Under Hoare semantics, a thread that signals must wait while the thread it woke runs, and it waits on the semaphore <code>next</code>. The count <code>next_count</code> is the number of threads that are waiting there. In addition, each condition <code>x</code> gets its own semaphore and count.</p>
     </div>
     <div class="pair">
       <div class="code"><span class="ln">semaphore mutex = 1;    <span class="c">// monitor entry</span></span><span class="ln">semaphore next = 0;     <span class="c">// suspended signalers</span></span><span class="ln"><span class="kw">int</span> next_count = 0;</span><span class="ln"> </span><span class="ln"><span class="c">// each monitor function F:</span></span><span class="ln">wait(mutex);</span><span class="ln">    <span class="c">// body of F</span></span><span class="ln"><span class="kw">if</span> (next_count &gt; 0)</span><span class="ln">    signal(next);       <span class="c">// let a signaler resume</span></span><span class="ln"><span class="kw">else</span></span><span class="ln">    signal(mutex);      <span class="c">// or admit a new entrant</span></span></div>
       <div class="code"><span class="ln">semaphore x_sem = 0;  <span class="kw">int</span> x_count = 0;</span><span class="ln"> </span><span class="ln"><span class="c">// x.wait()</span></span><span class="ln">x_count++;</span><span class="ln"><span class="kw">if</span> (next_count &gt; 0) signal(next);</span><span class="ln"><span class="kw">else</span> signal(mutex);</span><span class="ln">wait(x_sem);</span><span class="ln">x_count--;</span><span class="ln"> </span><span class="ln"><span class="c">// x.signal()</span></span><span class="ln"><span class="kw">if</span> (x_count &gt; 0) {</span><span class="ln">    next_count++;</span><span class="ln">    signal(x_sem);      <span class="c">// hand over to the waiter</span></span><span class="ln">    wait(next);         <span class="c">// and step aside</span></span><span class="ln">    next_count--;</span><span class="ln">}</span></div>
     </div>
-    <p class="prose">Note the <code>if (x_count &gt; 0)</code> in <code>x.signal()</code>. If there is no waiter, signal does nothing. This is the "no memory" property, built on top of semaphores that do have memory.</p>
+    <p class="prose">Look at the test <code>if (x_count &gt; 0)</code> in <code>x.signal()</code>. If nobody is waiting, signal does nothing. Without this test, the semaphore would remember the signal, but a condition variable must have no memory.</p>
   </div>
 
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>Priority waits</h3>
     <div class="two-up">
       <div class="prose">
-        <p>When several processes wait on <code>x</code>, the question is which one <code>x.signal()</code> resumes. With the <strong>conditional-wait</strong> construct <code>x.wait(c)</code>, the integer <code>c</code> is a <strong>priority number</strong>, and the waiter with the <em>lowest</em> number resumes first.</p>
-        <p>For example, consider the allocation of one resource, where each process passes the maximum time it plans to use the resource. The shortest request is served first. This is SJF from Lecture 06, and it has the same risk of starving long requests.</p>
-        <p class="small muted">This code uses <code>if</code>, which is correct under the Hoare semantics that these textbook monitors assume. Under Mesa semantics, it must be <code>while</code>.</p>
+        <p>When several processes wait on <code>x</code>, <code>x.signal()</code> has to choose which one to resume. With the <strong>conditional-wait</strong> construct <code>x.wait(c)</code>, each process gives an integer <code>c</code>, which is called its <strong>priority number</strong>. The process with the <em>lowest</em> number is resumed first.</p>
+        <p>In this example, the processes share one resource, and each process passes the maximum time it plans to use the resource. The process with the shortest time gets the resource first. This is SJF (shortest job first) from Lecture 06, and it has the same risk that long requests starve.</p>
+        <p class="small muted">This code uses <code>if</code>. This is correct because these textbook monitors assume Hoare semantics. Under Mesa semantics, it must be <code>while</code>.</p>
       </div>
       <div class="code"><span class="ln"><span class="kw">monitor</span> ResourceAllocator {</span><span class="ln">  <span class="kw">boolean</span> busy;</span><span class="ln">  <span class="kw">condition</span> x;</span><span class="ln">  <span class="kw">void</span> acquire(<span class="kw">int</span> time) {</span><span class="ln">    <span class="kw">if</span> (busy)</span><span class="ln">      x.wait(time);</span><span class="ln">    busy = TRUE;</span><span class="ln">  }</span><span class="ln">  <span class="kw">void</span> release() {</span><span class="ln">    busy = FALSE;</span><span class="ln">    x.signal();</span><span class="ln">  }</span><span class="ln">  initialization_code() { busy = FALSE; }</span><span class="ln">}</span></div>
     </div>
@@ -344,11 +344,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">P2 waits with <code>x.wait(10)</code>, P3 with <code>x.wait(3)</code>, and P4 with <code>x.wait(7)</code>. The holder calls <code>release()</code> three times, once per new holder. In what order do they get the resource?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is FIFO arrival order. However, x.wait(c) orders by c.">P2, P3, P4</button>
+          <button type="button" class="q-opt" data-why="This is the order in which they arrived (FIFO). However, x.wait(c) orders them by c.">P2, P3, P4</button>
           <button type="button" class="q-opt" data-ok>P3, P4, P2</button>
-          <button type="button" class="q-opt" data-why="The lowest number has the highest priority.">P2, P4, P3</button>
+          <button type="button" class="q-opt" data-why="The process with the lowest number goes first, and P3 has the lowest number.">P2, P4, P3</button>
         </div>
-        <div class="q-fb ok">Right. They resume in the order 3, then 7, then 10.</div>
+        <div class="q-fb ok">Right. They resume in the order of their numbers, which are 3, 7, and 10.</div>
         <div class="q-fb no">Not quite. Try it in the widget.</div>
       </div>
     </div>
@@ -365,18 +365,18 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Complex conditions and POSIX</h2>
-    <p class="ch-lede">Outside a monitor, you manage the lock yourself, and <code>pthread_cond_wait</code> exists because of one small window.</p>
+    <p class="ch-lede">Outside a monitor, you have to lock and unlock the mutex yourself. In this chapter, we see how this can go wrong when a thread waits, and how <code>pthread_cond_wait</code> solves the problem.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Waiting on a compound condition</h3>
     <div class="prose">
-      <p>Task 1 waits while <code>f != 7.0 &amp;&amp; count &lt;= 0</code>. In other words, it proceeds once Task 2 has set <code>f</code> to 7.0 or made <code>count</code> positive. Task 2 does both and then signals. With plain threads, there is no monitor. Therefore, a mutex that you manage must protect the test. We compare four versions.</p>
+      <p>Task 1 waits while <code>f != 7.0 &amp;&amp; count &lt;= 0</code>. It can continue once Task 2 has set <code>f</code> to 7.0 or made <code>count</code> positive. Task 2 does both and then signals. Plain threads do not have a monitor, so you have to protect the test with your own mutex. We compare four versions.</p>
       <ul>
-        <li><b>no lock</b> leaves a race between testing the shared variables and setting them.</li>
-        <li><b>wait holding the lock</b> surrounds the test with a mutex, as on the slide. However, <code>x.wait()</code> does not release the mutex.</li>
-        <li><b>release, then wait</b> releases the mutex by hand just before waiting.</li>
-        <li><b>pthread_cond_wait</b> hands the mutex to the wait, which releases the mutex and sleeps in one atomic step. The wait then re-acquires the mutex before it returns.</li>
+        <li><b>no lock</b> has a race between testing the shared variables and setting them. Task 2 can set them and signal after Task 1 has tested them but before Task 1 waits.</li>
+        <li><b>wait holding the lock</b> puts a mutex around the test, as on the slide. However, <code>x.wait()</code> does not release the mutex, so Task 2 cannot get it.</li>
+        <li><b>release, then wait</b> releases the mutex by hand just before waiting. Task 2 can still run between the release and the wait.</li>
+        <li><b>pthread_cond_wait</b> takes the mutex as an argument. It releases the mutex and goes to sleep in one atomic step, and it acquires the mutex again before it returns.</li>
       </ul>
     </div>
     <div class="widget" id="cc-w">
@@ -392,7 +392,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       </div>
       <div class="readout" id="cc-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Each line is one atomic step. "Every interleaving" means all orders in which Task 1 and Task 2 can take their steps, from the start to the end or to a point where neither task can move.</p>
+    <p class="small muted prose read-only">Each line is one atomic step. "Every interleaving" means every order in which Task 1 and Task 2 can take their steps, from the start until both finish or until neither of them can move.</p>
   </div>
 
   <div class="sec" id="s3-2">
@@ -405,21 +405,21 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <table class="api">
         <thead><tr><th>call</th><th>meaning</th></tr></thead>
         <tbody>
-          <tr><td>pthread_cond_init(&amp;c, NULL)</td><td>Initialize the condition variable, or use <code>PTHREAD_COND_INITIALIZER</code> instead.</td></tr>
-          <tr><td>pthread_cond_wait(&amp;c, &amp;m)</td><td>The caller must hold <code>m</code>. The call atomically releases <code>m</code> and sleeps on <code>c</code>. It re-acquires <code>m</code> before it returns.</td></tr>
-          <tr><td>pthread_cond_signal(&amp;c)</td><td>Wake at least one waiter (Mesa semantics). It has no effect if there is none.</td></tr>
-          <tr><td>pthread_cond_broadcast(&amp;c)</td><td>Wake all waiters. Each re-checks its own condition.</td></tr>
-          <tr><td>pthread_cond_destroy(&amp;c)</td><td>Release the condition variable when it is no longer in use.</td></tr>
+          <tr><td>pthread_cond_init(&amp;c, NULL)</td><td>Initialize the condition variable. You can also use <code>PTHREAD_COND_INITIALIZER</code>.</td></tr>
+          <tr><td>pthread_cond_wait(&amp;c, &amp;m)</td><td>The caller must hold <code>m</code>. The call releases <code>m</code> and sleeps on <code>c</code> in one atomic step. It acquires <code>m</code> again before it returns.</td></tr>
+          <tr><td>pthread_cond_signal(&amp;c)</td><td>Wake at least one waiting thread (Mesa semantics). It has no effect if there is none.</td></tr>
+          <tr><td>pthread_cond_broadcast(&amp;c)</td><td>Wake all waiting threads. Each one checks its own condition again.</td></tr>
+          <tr><td>pthread_cond_destroy(&amp;c)</td><td>Destroy the condition variable when you no longer use it.</td></tr>
         </tbody>
       </table>
     </div>
     <div class="note note-key">
       <span class="note-tag">The three rules</span>
-      <p><b>1.</b> Keep the condition in shared variables, and read and write them only while holding the mutex. <b>2.</b> Always wait in a <code>while</code> loop that re-tests the condition. The reasons are Mesa semantics and the spurious wakeups that POSIX permits. <b>3.</b> Signal after you change the state. Signaling while still holding the mutex, as in the code above, is always safe.</p>
+      <p><b>1.</b> Keep the condition in shared variables, and read and write them only while you hold the mutex. <b>2.</b> Always wait in a <code>while</code> loop that tests the condition again. This is necessary because POSIX uses Mesa semantics and also permits spurious wakeups. <b>3.</b> Signal after you change the state. It is always safe to signal while you still hold the mutex, as in the code above.</p>
     </div>
     <div class="note note-lab">
       <span class="note-tag">In the lab</span>
-      <p>Basecamp 3, Part 2 is a thread-safe bounded buffer built from one <code>pthread_mutex_t</code> and two <code>pthread_cond_t</code>. It is stress-tested with two producers and two consumers. This is exactly the situation in which rule 2 matters. Compare it with the three-semaphore design of Lecture 09.</p>
+      <p>In Basecamp 3, Part 2, you build a thread-safe bounded buffer from one <code>pthread_mutex_t</code> and two <code>pthread_cond_t</code>. The stress test runs it with two producers and two consumers. Rule 2 matters here, because another thread can change the buffer before a woken thread runs. Compare your buffer with the three-semaphore design of Lecture 09.</p>
     </div>
   </div>
 
@@ -429,18 +429,18 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">Why does <code>pthread_cond_wait</code> take the mutex as an argument?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Condition variables do not need a lock to exist. They need one to be waited on safely.">To initialize the condition variable.</button>
+          <button type="button" class="q-opt" data-why="You can initialize a condition variable without a mutex. You need the mutex to wait on it safely.">To initialize the condition variable.</button>
           <button type="button" class="q-opt" data-ok>So it can release the mutex and go to sleep as one atomic step. Otherwise, a signal sent in between would be lost.</button>
-          <button type="button" class="q-opt" data-why="Releasing then sleeping as two steps is exactly the broken version in §3.1.">So the caller does not have to hold it.</button>
+          <button type="button" class="q-opt" data-why="The caller must hold the mutex. If it released the mutex first and then went to sleep in a second step, it would be the broken version in §3.1.">So the caller does not have to hold it.</button>
         </div>
-        <div class="q-fb ok">Right. It is the same check-then-sleep window that caused Lecture 08's lost wakeup.</div>
+        <div class="q-fb ok">Right. If another thread could run between the check and the sleep, its signal would be lost. This is how the lost wakeup in Lecture 08 happened.</div>
         <div class="q-fb no">Not quite. Compare "release, then wait" with "pthread_cond_wait" in §3.1.</div>
       </div>
     </div>
   </div>
 
   <div class="ch-nav">
-    <a href="#ch2">Back<b>2 · Inside and beyond</b></a>
+    <a href="#ch2">Back<b>2 · Implementation and priority</b></a>
     <a href="#tail">Next<b>∎ · Summary and glossary</b></a>
   </div>
 </section>
@@ -456,12 +456,12 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>A monitor bundles shared data with the only functions that may touch it. Only one thread at a time is active inside, and P and V are implicit.</li>
-        <li>Condition variables add waiting. <code>wait</code> always blocks and releases the monitor, and <code>signal</code> wakes one waiter or does nothing.</li>
-        <li>Condition variables have no memory. Therefore, pair each wait with a state variable that you check first.</li>
-        <li>Hoare semantics run the woken thread immediately. Mesa semantics (POSIX, Java) let the signaler continue. As a result, waiters must re-check in a <code>while</code> loop.</li>
-        <li>Monitors can be built from semaphores, namely <code>mutex</code>, <code>next</code>, and one semaphore per condition. <code>x.wait(c)</code> resumes the waiter with the lowest c first.</li>
-        <li>In POSIX, <code>pthread_cond_wait(&amp;c, &amp;m)</code> atomically releases the mutex and sleeps, closing the lost-wakeup window.</li>
+        <li>A monitor contains shared data and the only functions that may use this data. Only one thread at a time is active inside, and you do not write P and V yourself.</li>
+        <li>Condition variables let a thread wait inside a monitor. <code>wait</code> always blocks and releases the monitor. <code>signal</code> wakes one waiting thread, or does nothing if there is none.</li>
+        <li>Condition variables have no memory, so a signal that comes too early is lost. Therefore, use a state variable with each wait, and check it first.</li>
+        <li>Under Hoare semantics, the woken thread runs immediately. Under Mesa semantics (POSIX, Java), the thread that signaled continues, so a waiting thread must check its condition again in a <code>while</code> loop.</li>
+        <li>Monitors can be built from semaphores. You need <code>mutex</code>, <code>next</code>, and one semaphore for each condition. <code>x.wait(c)</code> lets the process with the lowest c resume first.</li>
+        <li>In POSIX, <code>pthread_cond_wait(&amp;c, &amp;m)</code> releases the mutex and sleeps in one atomic step, so no signal can be lost in between.</li>
       </ul>
     </div>
   </div>
@@ -470,11 +470,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <table class="glossary">
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td>monitor</td><td>A module of shared data plus functions, with implicit mutual exclusion.</td></tr>
-        <tr><td>condition variable</td><td>A queue inside a monitor for waiting until a condition holds. It has no value.</td></tr>
-        <tr><td>wait / signal / queue</td><td>Block and release the monitor / wake one waiter, if any / are there waiters?</td></tr>
-        <tr><td>Hoare semantics</td><td>Signal-and-wait, where the woken thread runs at once.</td></tr>
-        <tr><td>Mesa semantics</td><td>Signal-and-continue, where the woken thread competes again and must re-check.</td></tr>
+        <tr><td>monitor</td><td>Shared data together with the functions that use it, with implicit mutual exclusion.</td></tr>
+        <tr><td>condition variable</td><td>A queue inside a monitor, where threads wait until a condition holds. It has no value.</td></tr>
+        <tr><td>wait / signal / queue</td><td>Block and release the monitor / wake one waiting process, if any / tell whether a process is waiting.</td></tr>
+        <tr><td>Hoare semantics</td><td>Signal-and-wait. The woken thread runs at once.</td></tr>
+        <tr><td>Mesa semantics</td><td>Signal-and-continue. The woken thread competes to enter again and must check its condition again.</td></tr>
         <tr><td>spurious wakeup</td><td>A return from a condition wait with no matching signal. POSIX allows it.</td></tr>
         <tr><td>conditional wait x.wait(c)</td><td>Wait with priority number c. The waiter with the lowest number resumes first.</td></tr>
         <tr><td>broadcast</td><td>Wake every waiter on a condition.</td></tr>
@@ -571,7 +571,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       const q = (a) => a.length ? a.map((t) => t.n).join(' → ') : '—';
       $('#mn-mon').innerHTML = `<div class="box core"><div class="nm">active in monitor</div><div class="big">${M.active ? M.active.n : '—'}</div></div><div class="box"><div class="nm">count</div><div class="big${M.count < 0 ? ' neg' : ''}">${M.count}</div></div><div class="box"><div class="nm">entry queue</div>${q(M.entry)}${sem === 'hoare' ? `<div class="nm" style="margin-top:4px">urgent</div>${q(M.urgent)}` : ''}</div><div class="box"><div class="nm">x queue</div>${q(M.x)}</div>`;
       $('#mn-act').innerHTML = TH.map((t, i) => { const st = t.blk ? `<span class="chipt blk">${t.blk === 'x' ? 'waiting on x' : t.blk === 'urgent' ? 'urgent queue' : 'entry queue'}</span>` : M.active === t ? '<span class="chipt act">active</span>' : '<span class="chipt run">outside</span>'; return `<div class="actor"><div class="top"><b>${t.n}</b>${st}<button type="button" class="btn small" data-i="${i}"${canStep(t) ? '' : ' disabled'}>Step</button></div><div class="code">${t.prog.map((o, k) => `<span class="ln${k === t.pc ? ' cur' : ''}">${o.t}</span>`).join('')}</div></div>`; }).join('');
-      let msg = M.bug ? `<b class="bad">count = ${M.count}.</b> ${M.bug} consumed an item that was not there. It woke from <code>if</code> and did not re-test. Meanwhile, C2 had already taken the only item.` : '';
+      let msg = M.bug ? `<b class="bad">count = ${M.count}.</b> ${M.bug} consumed an item that was not there. It waited in an <code>if</code>, so it did not test the count again after it woke up. C2 had already taken the only item.` : '';
       if (!msg) msg = (extra || '') + `<span class="muted mono" style="font-size:12.5px">${log.slice(-4).join(' · ') || 'Step a thread, or run the scenario.'}</span>`;
       $('#mn-out').innerHTML = msg;
     }
@@ -583,7 +583,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       [C1, C1, C1, P, P, C2, P].forEach(step);
       for (let k = 0; k < 12 && M.active && !M.bug; k++) step(M.active);
       const ok = !M.bug;
-      render(ok ? (sem === 'hoare' ? '<b>Correct.</b> Under Hoare semantics, C1 ran as soon as P signaled, while the item was still there. C2 then found count = 0 and waited. ' : '<b>Correct.</b> C2 took the item first. However, C1 re-tested in its <code>while</code>, found count = 0, and waited again. ') : '');
+      render(ok ? (sem === 'hoare' ? '<b>Correct.</b> Under Hoare semantics, C1 ran as soon as P signaled, while the item was still there. C2 then found count = 0 and waited. ' : '<b>Correct.</b> C2 took the item first. C1 then tested the count again in its <code>while</code>, found count = 0, and waited again. ') : '');
     });
     $('#mn-reset').addEventListener('click', () => { sem = 'mesa'; test = 'if'; init(); render(); });
     init(); render();
@@ -607,7 +607,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
         flag: [[true, ['Task 1 sees empty is FALSE and calls wait()', 'Task 2 sets empty = TRUE and calls signal()', 'Task 1 proceeds']], [true, ['Task 2 sets empty = TRUE and calls signal() (lost, harmless)', 'Task 1 sees empty is TRUE and does not wait', 'Task 1 proceeds']]],
       }[k];
       $('#sw-o').innerHTML = R.map(([ok, steps], i) => `<div class="${ok ? 'ok' : 'no'}"><div class="hd">${i ? 'Task 2 signals first' : 'Task 1 waits first'} · ${ok ? 'works' : 'hangs'}</div><ol>${steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>`).join('');
-      $('#sw-out').innerHTML = { cv: 'A condition variable has no state, so <b class="bad">an early signal is simply lost</b>, and Task 1 waits forever.', sem: 'The semaphore remembers the early signal in its value, so Task 1 does not wait.', flag: 'The usual fix for condition variables is to keep the state in a variable and to test it inside the monitor before waiting. As a result, the lost signal no longer matters.' }[k];
+      $('#sw-out').innerHTML = { cv: 'A condition variable has no state, so <b class="bad">an early signal is lost</b>, and Task 1 waits forever.', sem: 'The semaphore remembers the early signal in its value, so Task 1 does not wait.', flag: 'Task 2 records in the variable empty that the queue is empty, and Task 1 tests this variable inside the monitor before it waits. Task 1 does not wait if the queue is already empty, so the lost signal does no harm.' }[k];
     }
     $('#sw-k').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { k = b.dataset.k; render(); } });
     $('#sw-reset').addEventListener('click', () => { k = 'cv'; render(); });
@@ -621,7 +621,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     function render() {
       const sorted = waiting.slice().sort((a, b) => a.t - b.t);
       $('#ra-mon').innerHTML = `<div class="box core"><div class="nm">busy / holder</div><div class="big">${busy ? holder : 'free'}</div></div><div class="box"><div class="nm">x queue, by priority number</div>${sorted.length ? sorted.map((w, i) => `<span class="chipt${i ? '' : ' act'}">${w.n} · ${w.t}</span>`).join(' ') : '—'}</div><div class="box"><div class="nm">served so far</div>${log.join(' → ') || '—'}</div>`;
-      $('#ra-out').innerHTML = busy ? `release() will wake <b>${sorted.length ? sorted[0].n : 'nobody'}</b>${sorted.length ? `, the smallest time (${sorted[0].t})` : ''}.${sorted.some((w) => w.t >= 10) && log.length >= 2 ? ' If you keep adding short requests, the long one never gets its turn. This is starvation, as with SJF.' : ''}` : 'The resource is free. The next acquire() gets it immediately.';
+      $('#ra-out').innerHTML = busy ? `release() will wake <b>${sorted.length ? sorted[0].n : 'nobody'}</b>${sorted.length ? `, the smallest time (${sorted[0].t})` : ''}.${sorted.some((w) => w.t >= 10) && log.length >= 2 ? ' If you keep adding short requests, the long request never gets the resource. This is starvation, as with SJF.' : ''}` : 'The resource is free, so the next acquire() gets it immediately.';
     }
     $('#ra-add').addEventListener('click', () => { const t = Math.max(1, +$('#ra-t').value || 1), n = 'P' + nextId++; if (!busy) { busy = true; holder = `${n} (time ${t})`; log.push(n); } else waiting.push({ n, t }); render(); });
     $('#ra-rel').addEventListener('click', () => { if (!busy) return; if (waiting.length) { waiting.sort((a, b) => a.t - b.t); const w = waiting.shift(); holder = `${w.n} (time ${w.t})`; log.push(w.n); } else { busy = false; holder = null; } render(); });
@@ -690,8 +690,8 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       $('#cc-mon').innerHTML = `<div class="box core"><div class="nm">mutex holder</div><div class="big">${cur === 'nolock' ? 'n/a' : S.owner < 0 ? 'free' : 'Task ' + (S.owner + 1)}</div>${S.mq.length ? 'waiting ' + S.mq.map((i) => 'Task ' + (i + 1)).join(', ') : ''}</div><div class="box"><div class="nm">x waiters</div>${S.cq.length ? S.cq.map((i) => 'Task ' + (i + 1)).join(', ') : '—'}</div><div class="box"><div class="nm">f</div><div class="big">${S.f.toFixed(1)}</div></div><div class="box"><div class="nm">count</div><div class="big">${S.count}</div></div>`;
       $('#cc-act').innerHTML = [0, 1].map((i) => { const t = S.th[i], p = prog(i), end = p[t.pc].k === 'end'; const st = t.blk ? `<span class="chipt blk">asleep on ${t.blk === 'cond' ? 'x' : 'mutex'}</span>` : end ? '<span class="chipt done">finished</span>' : '<span class="chipt run">ready</span>'; return `<div class="actor"><div class="top"><b>Task ${i + 1}</b>${st}<button type="button" class="btn small" data-i="${i}"${canStep(S, i) ? '' : ' disabled'}>Step</button></div><div class="code">${p.map((o, k) => `<span class="ln${k === t.pc ? ' cur' : ''}${o.bad ? ' bad' : ''}">${o.t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>`).join('')}</div></div>`; }).join('');
       const stuck = ![0, 1].some((i) => canStep(S, i)) && !done(S);
-      const EXPL = { nolock: 'Task 1 tested the condition, which was true. Then Task 2 set both variables and signaled nobody. Finally, Task 1 waited for a signal that had already come.', hold: 'Task 1 sleeps on x while still holding the mutex, so Task 2 can never acquire it to change the variables or signal.', relwait: 'Between Task 1\'s release and its wait, Task 2 ran everything, including a signal to nobody. The window is only one step wide, but it exists.', pthread: '' };
-      $('#cc-out').innerHTML = note || (stuck ? `<b class="bad">Stuck forever.</b> ${EXPL[cur]}` : done(S) ? `<b>Both finished.</b> The steps were <span class="mono">${hist.map((i) => 'T' + (i + 1)).join(' ')}</span>` : `${cur === 'pthread' ? 'No interleaving hangs. The unlock-and-sleep happens as one step, so Task 2 cannot run in between. ' : ''}Step the tasks, or show a failing interleaving.`);
+      const EXPL = { nolock: 'Task 1 tested the condition and found that it had to wait. Before it called wait, Task 2 set both variables and signaled, but nobody was waiting yet. Task 1 now waits for a signal that has already been sent.', hold: 'Task 1 sleeps on x while still holding the mutex, so Task 2 can never acquire it to change the variables or signal.', relwait: 'Task 2 ran completely after Task 1 released the mutex and before Task 1 called wait, so nobody received its signal. Only one step separates the release and the wait, but this is enough for the error to happen.', pthread: '' };
+      $('#cc-out').innerHTML = note || (stuck ? `<b class="bad">Stuck forever.</b> ${EXPL[cur]}` : done(S) ? `<b>Both finished.</b> The steps were <span class="mono">${hist.map((i) => 'T' + (i + 1)).join(' ')}</span>` : `${cur === 'pthread' ? 'No interleaving hangs, because Task 1 releases the mutex and goes to sleep in one step, and Task 2 cannot run in between. ' : ''}Step the tasks, or show a failing interleaving.`);
     }
     $('#cc-v').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) load(b.dataset.v); });
     $('#cc-act').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b && canStep(S, +b.dataset.i)) { S = step(S, +b.dataset.i); hist.push(+b.dataset.i); render(); } });

@@ -71,8 +71,8 @@ table.st tr.hot td { background: var(--cx-soft); }
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 13 · Interactive notes</div>
-    <h1>Where does a program <span class="accent">live</span>?</h1>
-    <p class="lede">A process uses addresses, and memory has addresses. However, they need not be the same numbers. In this lecture, we follow an address from source code to a memory chip. Specifically, we discuss when the address is bound, how hardware checks and relocates it, how the OS divides physical memory among processes, and what goes wrong when the OS does so in contiguous pieces. This failure motivates paging in Lecture 14.</p>
+    <h1>How a program uses <span class="accent">memory</span></h1>
+    <p class="lede">Every process reads and writes memory by address. The address that a program uses and the address where the data is stored in the memory chip can be two different numbers. In this lecture, you will learn when a program gets its addresses, how the hardware checks and translates them, and how the OS divides physical memory among processes. At the end, we see that giving each process one contiguous piece of memory causes a problem, which paging solves in Lecture 14.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">processes, context switches, kernel mode</span><span>from Lectures 02–03.</span>
     </div>
@@ -113,18 +113,18 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Background</h2>
-    <p class="ch-lede">The CPU can directly access only registers and main memory. However, memory is slow.</p>
+    <p class="ch-lede">The CPU can directly access only registers and main memory, and main memory is much slower than registers.</p>
   </div>
 
   <div class="sec" id="s0-1">
-    <h3><span class="sec-no">0.1</span>What the CPU sees</h3>
+    <h3><span class="sec-no">0.1</span>What the CPU can access</h3>
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>Before a program can run, it must be brought from disk into memory and placed within a process.</li>
-          <li>Main memory and registers are the only storage the CPU accesses directly. The memory unit only sees a stream of <em>address + read</em> requests and <em>address + data + write</em> requests. It does not know which is code, data, or stack.</li>
-          <li>A register access takes one CPU clock or less. In contrast, a main memory access can take many cycles and stall the CPU. <strong>Caches</strong> sit in between.</li>
-          <li>Memory must be <strong>protected</strong>, so that a process accesses only its own addresses (§2).</li>
+          <li>A program is stored on disk. Before it can run, the OS must bring it from disk into memory and place it within a process.</li>
+          <li>Main memory and registers are the only storage that the CPU accesses directly. The memory unit receives only <em>address + read</em> requests and <em>address + data + write</em> requests, so it does not know whether an address holds code, data, or stack.</li>
+          <li>A register access takes one CPU clock or less, but a main memory access can take many cycles. During this time, the CPU may have to wait (stall). <strong>Caches</strong> are placed between the CPU and main memory so that this happens less often.</li>
+          <li>Many processes are in memory at the same time, so memory must be <strong>protected</strong>. A process may access only its own addresses (§2).</li>
         </ul>
       </div>
       <figure class="fig">
@@ -141,17 +141,17 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="sec" id="s0-2">
     <h3><span class="sec-no">0.2</span>The memory hierarchy</h3>
     <div class="prose">
-      <p>The system keeps frequently used instructions and data in local memory that is faster, but smaller and more expensive per byte. Going down the hierarchy, each level is slower, bigger, and cheaper. The widget below shows typical rough figures in CPU cycles.</p>
+      <p>Fast memory is expensive per byte, so a computer has only a little of it and keeps frequently used instructions and data there. Going down the hierarchy, each level is slower, bigger, and cheaper. The widget below shows typical rough figures for each level in CPU cycles.</p>
     </div>
     <div class="widget" id="lt-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">How far away is each level?</span><button class="w-reset" type="button" id="lt-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Access time of each level</span><button class="w-reset" type="button" id="lt-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Scale" id="lt-s"><button type="button" data-s="cyc">cycles, log scale</button><button type="button" data-s="human">if 1 cycle were 1 second</button></span>
       </div>
       <div class="widget-body"><div class="lat" id="lt-rows"></div></div>
       <div class="readout" id="lt-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The register-to-RAM figures come from the slides. The disk figures assume a 3 GHz clock, an SSD read of about 100 µs, and a hard-disk access of about 10 ms. Real numbers vary by an order of magnitude between machines.</p>
+    <p class="small muted prose read-only">The register-to-RAM figures come from the slides. The disk figures assume a 3 GHz clock, an SSD read of about 100 µs, and a hard-disk access of about 10 ms. Real numbers can differ by a factor of ten between machines.</p>
   </div>
 
   <div class="ch-nav">
@@ -165,7 +165,7 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Address binding</h2>
-    <p class="ch-lede">A name in source code becomes a number in memory. The question is when this happens.</p>
+    <p class="ch-lede">A program uses names such as count, but memory uses numbers. This chapter is about when the name becomes a number.</p>
   </div>
 
   <div class="sec" id="s1-1">
@@ -173,14 +173,14 @@ table.st tr.hot td { background: var(--cx-soft); }
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>Programs on disk waiting to be brought into memory form an <strong>input queue</strong>. Without hardware support, a program would have to be loaded at physical address 0000. This is inconvenient, because only one program could reside there.</li>
-          <li>Addresses take different forms at different stages of a program's lifetime.
+          <li>Programs on disk that are waiting to be brought into memory form an <strong>input queue</strong>. Without hardware support, every program would have to be loaded at physical address 0000. This is inconvenient, because only one program at a time can be at that address.</li>
+          <li>The address of a variable is written in a different form at each stage, from source code to running program.
             <ul>
-              <li>In source code, they are <strong>symbolic</strong>, such as <code>count</code>.</li>
-              <li>The compiler binds them to <strong>relocatable</strong> addresses, such as "14 bytes from the beginning of this module".</li>
-              <li>The linker or loader binds these to <strong>absolute</strong> addresses, such as 74014.</li>
+              <li>In source code, the address is <strong>symbolic</strong>, which means a name such as <code>count</code>.</li>
+              <li>The compiler usually does not know where the program will be loaded, so it replaces the name with a <strong>relocatable</strong> address, such as "14 bytes from the beginning of this module".</li>
+              <li>The linker or loader turns this into an <strong>absolute</strong> address, such as 74014.</li>
             </ul></li>
-          <li>Each binding maps one address space to another.</li>
+          <li>Each of these steps is called a binding, and it maps one address space to another.</li>
         </ul>
       </div>
       <figure class="fig">
@@ -197,9 +197,9 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="sec" id="s1-2">
     <h3><span class="sec-no">1.2</span>Three binding times</h3>
     <div class="opts3">
-      <div><span class="tag">Compile time</span>If the memory location is known in advance, the compiler generates <strong>absolute code</strong>. If the starting location changes, you must recompile.</div>
-      <div><span class="tag">Load time</span>If the location is not known at compile time, the compiler generates <strong>relocatable code</strong>, and the loader fixes the addresses. To move the program, you must reload it.</div>
-      <div><span class="tag">Execution time</span>Binding is delayed until run time. Therefore, the process can be <strong>moved during execution</strong> from one memory region to another. This approach needs hardware support, namely base and limit registers, or an MMU (§2). Nearly every modern OS uses this approach.</div>
+      <div><span class="tag">Compile time</span>If the location of the program in memory is known in advance, the compiler generates <strong>absolute code</strong>, which contains the final addresses. If the starting location changes, you must recompile.</div>
+      <div><span class="tag">Load time</span>If the location is not known at compile time, the compiler generates <strong>relocatable code</strong>, and the loader fills in the final addresses when it loads the program. To move the program after that, you must reload it.</div>
+      <div><span class="tag">Execution time</span>The final address is computed only at run time, so the process can be <strong>moved during execution</strong> from one memory region to another. This needs hardware support, which is either base and limit registers or an MMU (§2). Nearly every modern OS uses this approach.</div>
     </div>
     <div class="widget" id="bd-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Move a running program</span><button class="w-reset" type="button" id="bd-reset">Reset</button></div>
@@ -216,8 +216,8 @@ table.st tr.hot td { background: var(--cx-soft); }
     <h3><span class="sec-no">1.3</span>Logical vs. physical addresses</h3>
     <div class="prose">
       <ul>
-        <li>A <strong>logical address</strong>, also called a <em>virtual address</em>, is generated by the CPU. A <strong>physical address</strong> is the address that the memory unit sees.</li>
-        <li>With compile-time and load-time binding, they are the same. However, with execution-time binding, they <strong>differ</strong>.</li>
+        <li>A <strong>logical address</strong>, also called a <em>virtual address</em>, is generated by the CPU when it runs the program. A <strong>physical address</strong> is the address that the memory unit sees.</li>
+        <li>With compile-time and load-time binding, the two are the same. With execution-time binding, the address is translated on its way to memory, so they <strong>differ</strong>.</li>
         <li>The <em>logical address space</em> is the set of all logical addresses that a program generates. The <em>physical address space</em> is the set of physical addresses that correspond to them.</li>
       </ul>
     </div>
@@ -226,8 +226,8 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="sec" id="s1-4">
     <h3><span class="sec-no">1.4</span>Dynamic loading and dynamic linking</h3>
     <div class="pair">
-      <div class="note note-key" style="margin:0"><span class="note-tag">Dynamic loading</span><p>The whole program does <strong>not</strong> need to be in memory to run. A routine is loaded only when it is first called. Unused routines, such as rare error handlers, are never loaded. Routines are kept on disk in relocatable form. No special OS support is required, because dynamic loading is implemented by program design, perhaps with help from an OS-provided library (e.g. <code>dlopen()</code>).</p></div>
-      <div class="note note-key" style="margin:0"><span class="note-tag">Dynamic linking</span><p><em>Static</em> linking copies library code into the binary image. In contrast, <em>dynamic</em> linking postpones linking until run time. A small <strong>stub</strong> locates the memory-resident library routine, replaces itself with the routine's address, and calls the routine. If the library is not already in the process, the OS maps it in. Such libraries are <strong>shared libraries</strong> (<code>.so</code>, <code>.dll</code>). One copy serves every process, and patching the library fixes every program. Therefore, versioning is needed.</p></div>
+      <div class="note note-key" style="margin:0"><span class="note-tag">Dynamic loading</span><p>A program can run even if it is <strong>not</strong> completely in memory. Its routines are kept on disk in relocatable form, and each routine is loaded only when it is first called. Routines that are never called, such as rare error handlers, are never loaded and take no memory. This needs no special OS support, because the program itself is designed to work this way. The OS may provide a library that helps (e.g. <code>dlopen()</code>).</p></div>
+      <div class="note note-key" style="margin:0"><span class="note-tag">Dynamic linking</span><p><em>Static</em> linking copies the library code into the binary image of each program. <em>Dynamic</em> linking postpones this until run time. In the program, a small <strong>stub</strong> finds the library routine in memory, replaces itself with the routine's address, and calls it. If the library is not already in the process, the OS maps it in. These libraries are called <strong>shared libraries</strong> (<code>.so</code>, <code>.dll</code>), because all processes use the same copy. Patching the library changes it for every program, so libraries need version numbers.</p></div>
     </div>
   </div>
 
@@ -235,14 +235,14 @@ table.st tr.hot td { background: var(--cx-soft); }
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Binding time</span></div>
       <div class="quiz-body">
-        <div class="q-text">The OS wants to compact memory by sliding a running process to a new location without restarting it. Which binding time makes that possible?</div>
+        <div class="q-text">The OS wants to compact memory by moving a running process to a new location without restarting it. Which binding time makes this possible?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Addresses are fixed in the binary, so it must be recompiled.">Compile time</button>
-          <button type="button" class="q-opt" data-why="The loader fixed the addresses once, so moving requires reloading.">Load time</button>
+          <button type="button" class="q-opt" data-why="The compiler wrote the final addresses into the binary, so the program must be recompiled before it can move.">Compile time</button>
+          <button type="button" class="q-opt" data-why="The loader filled in the final addresses once, so the program must be reloaded before it can move.">Load time</button>
           <button type="button" class="q-opt" data-ok>Execution time</button>
         </div>
-        <div class="q-fb ok">Right. Only the relocation register changes. The program's logical addresses stay the same.</div>
-        <div class="q-fb no">Not quite. Try "Move it" in §1.2.</div>
+        <div class="q-fb ok">Right. After the OS copies the process, it only has to change the relocation register. The logical addresses in the program stay the same.</div>
+        <div class="q-fb no">Not quite. Try each binding time in §1.2, and press the Move button.</div>
       </div>
     </div>
   </div>
@@ -258,16 +258,16 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>Protection and the MMU</h2>
-    <p class="ch-lede">Two registers, checked on every memory access.</p>
+    <p class="ch-lede">The hardware checks every memory access of a process, and the MMU translates its addresses.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Base and limit</h3>
     <div class="prose">
       <ul>
-        <li>A process must access only addresses in its own address space. A pair of registers defines this space, namely <strong>base</strong>, the smallest legal physical address, and <strong>limit</strong>, the size of the range.</li>
-        <li>The CPU checks <em>every</em> memory access made in user mode and requires base ≤ address &lt; base + limit. Any other address traps to the OS as an addressing error.</li>
-        <li>The instructions that load base and limit are <strong>privileged</strong>. Only the kernel sets them, as part of each context switch.</li>
+        <li>A process may access only the addresses in its own address space. Two registers describe this space. <strong>Base</strong> holds the smallest legal physical address, and <strong>limit</strong> holds the size of the range.</li>
+        <li>The CPU checks <em>every</em> memory access made in user mode. An access is legal if base ≤ address &lt; base + limit. Any other address causes a trap to the OS, which treats it as an addressing error.</li>
+        <li>A process must not change its own limits, so the instructions that load base and limit are <strong>privileged</strong>. Only the kernel can run them, and it does so as part of each context switch.</li>
       </ul>
     </div>
   </div>
@@ -276,9 +276,9 @@ table.st tr.hot td { background: var(--cx-soft); }
     <h3><span class="sec-no">2.2</span>The memory-management unit</h3>
     <div class="prose">
       <ul>
-        <li>The <strong>MMU</strong> is the hardware that maps virtual addresses to physical ones at run time. It must do two things, namely <strong>translate</strong> addresses and <strong>check bounds</strong>.</li>
-        <li>The simplest scheme generalizes the base register into a <strong>relocation register</strong>. The MMU adds its value to every address that a user process generates, at the moment the address is sent to memory. With an additional limit register, each logical address must be less than the limit, and physical = logical + relocation.</li>
-        <li>The user program deals only with logical addresses and never sees the physical ones. In other words, binding happens at the moment of each memory reference. This is execution-time binding.</li>
+        <li>The <strong>MMU</strong> (memory-management unit) is the hardware that maps virtual addresses to physical addresses at run time. It has two tasks, which are to <strong>translate</strong> addresses and to <strong>check bounds</strong>.</li>
+        <li>In the simplest scheme, the base register is used as a <strong>relocation register</strong>. Whenever a user process sends an address to memory, the MMU adds the value of this register to it. With a limit register, the MMU first checks that the logical address is less than the limit, and then computes physical = logical + relocation.</li>
+        <li>The user program never sees physical addresses. They are computed at each memory reference, so this is execution-time binding.</li>
       </ul>
     </div>
     <div class="widget" id="mu-w">
@@ -292,7 +292,7 @@ table.st tr.hot td { background: var(--cx-soft); }
       </div>
       <div class="readout" id="mu-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The defaults come from the textbook. The first scheme uses base 300040 and limit 120900. The second scheme uses relocation 14000 and logical address 346.</p>
+    <p class="small muted prose read-only">The default values come from the textbook. The first scheme uses base 300040 and limit 120900. The second scheme uses relocation 14000 and logical address 346.</p>
   </div>
 
   <div class="sec" id="q1">
@@ -301,12 +301,12 @@ table.st tr.hot td { background: var(--cx-soft); }
       <div class="quiz-body">
         <div class="q-text">The relocation register is 14000, and the limit is 5000. The process issues logical address 5200. What happens?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The limit check comes first, and 5200 is not less than 5000.">It accesses physical 19200.</button>
-          <button type="button" class="q-opt" data-ok>A trap, namely an addressing error, because 5200 ≥ limit.</button>
-          <button type="button" class="q-opt" data-why="The MMU never passes an unchecked logical address straight to memory.">It accesses physical 5200.</button>
+          <button type="button" class="q-opt" data-why="The MMU checks the limit before it adds anything, and 5200 is not less than 5000.">It accesses physical 19200.</button>
+          <button type="button" class="q-opt" data-ok>A trap with an addressing error, because 5200 ≥ limit.</button>
+          <button type="button" class="q-opt" data-why="The MMU never sends a logical address to memory without checking and relocating it.">It accesses physical 5200.</button>
         </div>
-        <div class="q-fb ok">Right. The check is done on the logical address, before relocation.</div>
-        <div class="q-fb no">Not quite. Try it in the second scheme.</div>
+        <div class="q-fb ok">Right. The MMU checks the logical address against the limit before it adds the relocation register.</div>
+        <div class="q-fb no">Not quite. Enter these numbers in the second scheme of the widget in §2.2.</div>
       </div>
     </div>
   </div>
@@ -322,27 +322,27 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Contiguous allocation</h2>
-    <p class="ch-lede">Each process gets one piece of memory. Over time, free memory breaks into pieces.</p>
+    <p class="ch-lede">Each process gets one contiguous piece of memory. After a while, the free memory is split into many small pieces.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Partitions and holes</h3>
     <div class="prose">
       <ul>
-        <li>Main memory holds both the OS and user processes. Memory is limited, so it must be allocated efficiently. <strong>Contiguous allocation</strong> is an early method. The resident OS is usually in low memory, with the interrupt vector. User processes are in high memory, each in a <strong>single contiguous section</strong>.</li>
-        <li>Relocation and limit registers protect processes from each other and from the OS. They are loaded only in kernel mode, during context switches. Note that, because the MMU maps addresses dynamically, even the kernel can change size.</li>
-        <li><strong>Variable partitions</strong> are sized to each process's needs. A <strong>hole</strong> is a block of available memory. Holes of various sizes are scattered throughout memory. A new process gets part of a hole that is large enough for it. When a process exits, its partition becomes a hole and is merged with any adjacent holes. The OS keeps track of allocated partitions and free holes.</li>
+        <li>Main memory holds both the OS and the user processes, and it is limited, so it must be allocated efficiently. <strong>Contiguous allocation</strong> is an early method in which each user process is in a <strong>single contiguous section</strong> of memory. The OS itself is usually in low memory, together with the interrupt vector, and the user processes are in high memory.</li>
+        <li>The relocation and limit registers protect processes from each other and protect the OS from the processes. They are loaded only in kernel mode, during context switches. Because the MMU maps addresses dynamically, even the kernel can change its size.</li>
+        <li>With <strong>variable partitions</strong>, each process gets a partition of the size it needs. A <strong>hole</strong> is a block of free memory, and holes of various sizes are scattered throughout memory. A new process gets part of a hole that is large enough for it. When a process exits, its partition becomes a hole again and is merged with any hole next to it. The OS keeps track of the allocated partitions and the free holes.</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s3-2">
-    <h3><span class="sec-no">3.2</span>Which hole?</h3>
+    <h3><span class="sec-no">3.2</span>Choosing a hole</h3>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">First fit</span>Take the first hole that is big enough. This strategy is fast.</div>
-      <div><span class="tag">Best fit</span>Take the smallest hole that is big enough. This strategy must search the whole list unless the list is sorted. It leaves the smallest leftover.</div>
-      <div><span class="tag">Worst fit</span>Take the largest hole. This strategy also searches the whole list. It leaves the largest leftover, in the hope that this piece is still useful.</div>
-      <div><span class="tag">Next fit</span>Treat the holes as a circular list, and start the first-fit search just after the hole chosen last time.</div>
+      <div><span class="tag">First fit</span>Take the first hole that is big enough. This is fast, because the search stops at the first match.</div>
+      <div><span class="tag">Best fit</span>Take the smallest hole that is big enough. The OS must search the whole list unless it is sorted by size. The leftover hole is as small as possible.</div>
+      <div><span class="tag">Worst fit</span>Take the largest hole. The OS must also search the whole list. The leftover hole is as large as possible, so it may still be useful.</div>
+      <div><span class="tag">Next fit</span>This works like first fit, but the holes form a circular list, and each search starts just after the hole chosen last time.</div>
     </div>
     <div class="widget" id="fa-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Allocate from holes (sizes in KB)</span><button class="w-reset" type="button" id="fa-reset">Reset</button></div>
@@ -360,17 +360,17 @@ table.st tr.hot td { background: var(--cx-soft); }
       </div>
       <div class="readout" id="fa-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The preset is the textbook exercise. It has holes of 100, 500, 200, 300, and 600 KB, in that order, and requests for 212, 417, 112, and 426 KB. Grey partitions between the holes belong to other processes. The blue underline marks where next fit will start searching.</p>
+    <p class="small muted prose read-only">The widget starts with a textbook exercise, which has holes of 100, 500, 200, 300, and 600 KB, in that order, and requests for 212, 417, 112, and 426 KB. The grey partitions between the holes belong to other processes. The blue underline marks where next fit will start searching.</p>
   </div>
 
   <div class="sec" id="s3-3">
     <h3><span class="sec-no">3.3</span>Fragmentation</h3>
     <div class="prose">
       <ul>
-        <li>As processes come and go, free memory breaks into pieces.</li>
-        <li><strong>External fragmentation.</strong> There is enough total free memory for a request. However, this memory is not contiguous. The widget above shows this case when the 426 KB request fails.</li>
-        <li><strong>Internal fragmentation.</strong> Memory is allocated in fixed-size units, so an allocation can be slightly larger than the request. The unused difference is inside a partition and is wasted. For example, consider a request for 18,462 bytes and an 18,464-byte hole. Tracking the 2-byte leftover would cost more than it saves. Therefore, the OS allocates the whole hole.</li>
-        <li>Both first fit and best fit suffer from external fragmentation. Best fit leaves many slivers that are too small to use. First fit tends to fragment the low end of memory, where its search always starts. Statistically, with first fit, the memory lost to fragments is about half of the allocated memory. This is the <strong>50-percent rule</strong>. In other words, up to a third of memory may be unusable.</li>
+        <li>When processes start and exit, they take memory and give it back, and the free memory is split into small pieces.</li>
+        <li><strong>External fragmentation.</strong> There is enough free memory in total for a request, but it is not contiguous, so the request fails. You can see this in the widget above when the 426 KB request fails.</li>
+        <li><strong>Internal fragmentation.</strong> When memory is allocated in fixed-size units, a process can get slightly more than it requested. The extra memory is inside its partition and is wasted, because no other process can use it. For example, suppose that a process requests 18,462 bytes and the hole has 18,464 bytes. Keeping track of a 2-byte hole would cost more than it saves, so the OS allocates the whole hole.</li>
+        <li>Both first fit and best fit suffer from external fragmentation. Best fit leaves many small holes that no process can use. First fit mostly fragments the low end of memory, because its search always starts there. On average, first fit loses an amount of memory that is about half of the allocated memory. This is the <strong>50-percent rule</strong>. If two thirds of memory is allocated, one third is lost, so up to a third of memory may be unusable.</li>
       </ul>
     </div>
   </div>
@@ -379,9 +379,9 @@ table.st tr.hot td { background: var(--cx-soft); }
     <h3><span class="sec-no">3.4</span>Compaction</h3>
     <div class="prose">
       <ul>
-        <li>The OS can reduce external fragmentation by <strong>compaction</strong>. In other words, it shuffles memory contents so that all free memory forms one large block. Compaction is expensive, because every moved byte is copied.</li>
-        <li>Compaction is possible only if relocation is dynamic, namely done at execution time. In that case, moving a process only updates its relocation register.</li>
-        <li>I/O complicates compaction. A device doing DMA into a process's buffer uses physical addresses. Therefore, that job must be <strong>latched</strong> in memory while the I/O is in progress. The alternative is to do I/O only into OS buffers.</li>
+        <li>The OS can reduce external fragmentation by moving the allocated partitions next to each other, so that all free memory forms one large block. This is called <strong>compaction</strong>. It is expensive, because the OS has to copy every byte that it moves.</li>
+        <li>Compaction is possible only if addresses are bound at execution time. In that case, after copying a process, the OS only has to update its relocation register.</li>
+        <li>I/O makes compaction harder. A device doing DMA (direct memory access) writes into a process's buffer by physical address, so it would write to the wrong place if the process moved. Therefore, the process must be <strong>latched</strong> in memory, which means that it is not moved while the I/O is in progress. The alternative is to do I/O only into OS buffers.</li>
       </ul>
     </div>
   </div>
@@ -392,12 +392,12 @@ table.st tr.hot td { background: var(--cx-soft); }
       <div class="quiz-body">
         <div class="q-text">For the textbook holes (100, 500, 200, 300, 600) and requests 212, 417, 112, 426, which algorithm satisfies all four?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="First fit puts 417 into 600 and leaves no hole of 426.">First fit</button>
+          <button type="button" class="q-opt" data-why="First fit puts 417 into the 600 KB hole, and no remaining hole is large enough for 426.">First fit</button>
           <button type="button" class="q-opt" data-ok>Best fit</button>
-          <button type="button" class="q-opt" data-why="Worst fit breaks up the 600 for 212, and 426 no longer fits anywhere.">Worst fit</button>
+          <button type="button" class="q-opt" data-why="Worst fit puts 212 into the 600 KB hole, and later no remaining hole is large enough for 426.">Worst fit</button>
         </div>
-        <div class="q-fb ok">Right. This time, best fit keeps the 600 whole for 426. However, no algorithm wins on every workload.</div>
-        <div class="q-fb no">Not quite. Run each algorithm in §3.2.</div>
+        <div class="q-fb ok">Right. With these requests, best fit does not use the 600 KB hole until the 426 KB request needs it. However, no algorithm is the best for every workload.</div>
+        <div class="q-fb no">Not quite. Run all four requests with each algorithm in §3.2.</div>
       </div>
     </div>
   </div>
@@ -409,11 +409,11 @@ table.st tr.hot td { background: var(--cx-soft); }
         <div class="q-text">Memory is allocated in 4 KB units, and a process asks for 9 KB. What is wasted, and what kind of fragmentation is it?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>3 KB of the 12 KB allocation, which is internal fragmentation.</button>
-          <button type="button" class="q-opt" data-why="The waste is inside the allocated block, not between blocks.">3 KB, which is external fragmentation.</button>
-          <button type="button" class="q-opt" data-why="9 KB is not a multiple of 4 KB, so it rounds up to 12 KB.">Nothing.</button>
+          <button type="button" class="q-opt" data-why="The waste is inside the allocated block. External fragmentation is free memory between blocks.">3 KB, which is external fragmentation.</button>
+          <button type="button" class="q-opt" data-why="9 KB is not a multiple of 4 KB, so the process gets three units, which is 12 KB.">Nothing.</button>
         </div>
-        <div class="q-fb ok">Right. Fixed-size units trade internal waste for simpler bookkeeping. Paging (Lecture 14) makes exactly this trade.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. Fixed-size units waste some memory inside each allocation, but the OS can keep track of them more easily. Paging (Lecture 14) also uses fixed-size units.</div>
+        <div class="q-fb no">Not quite. Calculate how many 4 KB units hold 9 KB.</div>
       </div>
     </div>
   </div>
@@ -429,19 +429,19 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Swapping</h2>
-    <p class="ch-lede">When memory runs out, the OS moves a whole process to disk.</p>
+    <p class="ch-lede">When there is not enough memory, the OS can move a whole process to disk.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>Swap out, swap in</h3>
     <div class="two-up">
       <div class="prose">
-        <p>When the scheduler selects P2, the dispatcher checks whether P2 is in memory. If P2 is not in memory and there is not enough free memory, the dispatcher <strong>swaps out</strong> some process, say P3, to the backing store and <strong>swaps in</strong> P2.</p>
+        <p>Suppose that the scheduler selects P2. The dispatcher first checks whether P2 is in memory. If it is not, and there is not enough free memory, the dispatcher <strong>swaps out</strong> some process, for example P3. This means that it copies P3 to a disk, called the backing store. Then it <strong>swaps in</strong> P2 from this disk.</p>
         <ul>
-          <li>Swapping is slow. Disk access takes about 10–100 ms, and transferring a whole process adds size ÷ bandwidth. For example, a 100 MB process at 50 MB/s takes 2 s each way. Therefore, swapping one process out and another in takes 4 s.</li>
-          <li>The OS tries to hide the latency. In round robin, it swaps out the process that just ran and keeps enough other processes in memory to run while the swap-in completes. However, the latency cannot be hidden if the in-memory processes are all blocked on I/O.</li>
-          <li>A process with <strong>pending I/O</strong> is a problem, because the device may still write into its memory. One simple rule is to never swap such a process.</li>
-          <li>Swapping fragments main memory, and it fragments the backing store too.</li>
+          <li>Swapping is slow. A disk access takes about 10–100 ms, and the time to transfer the process is its size ÷ bandwidth. For example, a 100 MB process at 50 MB/s takes 2 s each way, so swapping one process out and another in takes 4 s.</li>
+          <li>The OS can hide this delay if it runs other processes while it swaps. In round robin, it swaps out the process that just ran and keeps enough other processes in memory to run until the swap-in completes. This does not work if all the processes in memory are blocked on I/O.</li>
+          <li>A process with <strong>pending I/O</strong> is a problem, because the device may still write into its memory after the OS has given this memory to another process. One simple rule is to never swap such a process.</li>
+          <li>Swapping causes fragmentation in main memory, and also in the backing store.</li>
         </ul>
       </div>
       <figure class="fig">
@@ -455,7 +455,7 @@ table.st tr.hot td { background: var(--cx-soft); }
     </div>
     <div class="note note-key">
       <span class="note-tag">Today</span>
-      <p>Modern systems avoid swapping whole processes unless memory use crosses a threshold. Instead, they swap <em>portions</em> of processes, namely pages, together with virtual memory and demand paging (Lectures 14–16). Mobile systems such as iOS and Android usually do not swap at all. They ask apps to free memory or terminate the apps.</p>
+      <p>Modern systems swap whole processes only when memory use is above a threshold. Otherwise, they swap only <em>parts</em> of processes, called pages, as part of virtual memory and demand paging (Lectures 14–16). Mobile systems such as iOS and Android usually do not swap at all. They ask apps to free memory, or they terminate apps.</p>
     </div>
   </div>
 
@@ -470,17 +470,17 @@ table.st tr.hot td { background: var(--cx-soft); }
   <div class="ch-head">
     <div class="ch-no">Chapter 5</div>
     <h2>Segmentation</h2>
-    <p class="ch-lede">Instead of one big contiguous piece, a process uses several smaller pieces, each with its own base and limit.</p>
+    <p class="ch-lede">A process does not need one large contiguous piece of memory. It can use several smaller pieces, each with its own base and limit.</p>
   </div>
 
   <div class="sec" id="s5-1">
     <h3><span class="sec-no">5.1</span>A program is a collection of segments</h3>
     <div class="prose">
       <ul>
-        <li>A programmer thinks of a program as a main function, other functions, a library, a stack, a heap, and data, not as one flat array. <strong>Segmentation</strong> gives each of these parts its own <strong>segment</strong>, which can be placed anywhere in physical memory.</li>
-        <li>A logical address is a pair <strong>(s, d)</strong>, namely a segment number and an offset. A <strong>segment table</strong> gives each segment's <em>base</em> and <em>limit</em>.</li>
-        <li>The MMU checks d &lt; limit[s] and traps if the check fails. Otherwise, physical = base[s] + d. In other words, this is the relocation-and-limit MMU of §2, applied once per segment.</li>
-        <li>Segments are smaller than whole processes, so they fit into holes more easily. However, segments still vary in size, so external fragmentation remains. Fixed-size pieces, namely pages, fix this problem in Lecture 14.</li>
+        <li>To a programmer, a program is not one flat array. It has a main function, other functions, a library, a stack, a heap, and data. With <strong>segmentation</strong>, each of these parts is a separate <strong>segment</strong>, and the OS can place each segment anywhere in physical memory.</li>
+        <li>A logical address is a pair <strong>(s, d)</strong>, where s is the segment number and d is the offset inside the segment. The <strong>segment table</strong> stores the <em>base</em> and the <em>limit</em> of each segment.</li>
+        <li>The MMU checks that d &lt; limit[s] and traps if this fails. Otherwise, physical = base[s] + d. This is the same as relocation and limit in §2, but each segment has its own pair of values.</li>
+        <li>A segment is smaller than a whole process, so it is easier to find a hole for it. However, segments still have different sizes, so there is still external fragmentation. Lecture 14 solves this problem with pages, which all have the same size.</li>
       </ul>
     </div>
     <div class="widget" id="sg-w">
@@ -509,28 +509,28 @@ table.st tr.hot td { background: var(--cx-soft); }
       <div class="quiz-body">
         <div class="q-text">Segment 3 has base 3200 and limit 1100. Where is (3, 852)?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="852 is less than 1100, so it is legal.">Trap</button>
+          <button type="button" class="q-opt" data-why="The offset 852 is less than the limit 1100, so the address is legal.">Trap</button>
           <button type="button" class="q-opt" data-ok>4052</button>
-          <button type="button" class="q-opt" data-why="Add the base, not the limit.">1952</button>
+          <button type="button" class="q-opt" data-why="1952 is the limit plus the offset. You need the base plus the offset.">1952</button>
         </div>
-        <div class="q-fb ok">Right. It is 3200 + 852.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. The offset 852 is less than 1100, and the physical address is 3200 + 852.</div>
+        <div class="q-fb no">Not quite. Compare the offset with the limit, and then add the base.</div>
       </div>
     </div>
   </div>
 
   <div class="sec" id="q5">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">What's left</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Limits of segmentation</span></div>
       <div class="quiz-body">
         <div class="q-text">Which problem of contiguous allocation does segmentation <em>not</em> solve?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Segments can be placed separately, so a process need not be one block.">A process must be one contiguous block.</button>
-          <button type="button" class="q-opt" data-ok>External fragmentation. Variable-size segments still leave holes of awkward sizes.</button>
-          <button type="button" class="q-opt" data-why="Each segment has its own limit, which gives protection.">Protection between processes.</button>
+          <button type="button" class="q-opt" data-why="The OS can place each segment separately, so a process does not have to be one block.">A process must be one contiguous block.</button>
+          <button type="button" class="q-opt" data-ok>External fragmentation, because variable-size segments still leave holes of different sizes.</button>
+          <button type="button" class="q-opt" data-why="Each segment has its own limit, which the MMU checks. This gives protection.">Protection between processes.</button>
         </div>
-        <div class="q-fb ok">Right. Paging's fixed-size frames eliminate this problem.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. Paging solves this problem, because all frames have the same size.</div>
+        <div class="q-fb no">Not quite. Think about the sizes of the holes.</div>
       </div>
     </div>
   </div>
@@ -552,12 +552,12 @@ table.st tr.hot td { background: var(--cx-soft); }
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>The CPU accesses only registers and memory. Caches bridge the speed gap in a hierarchy that gets slower, bigger, and cheaper as it goes down.</li>
-        <li>Addresses go from symbolic to relocatable to absolute. Binding can happen at compile time, at load time, or at execution time, which needs an MMU.</li>
-        <li>Base and limit registers, loaded only by the kernel, check every user access. A relocation register adds a base to every logical address.</li>
-        <li>Dynamic loading loads a routine when it is first called. Dynamic linking shares libraries through stubs.</li>
-        <li>Contiguous allocation selects holes by first, best, worst, or next fit. It suffers from external fragmentation, which compaction can reduce. Allocating in fixed units causes internal fragmentation.</li>
-        <li>Swapping moves whole processes to disk, and it is slow. Segmentation splits a process into variable-size segments, each with its own base and limit, and it leads to paging.</li>
+        <li>The CPU accesses only registers and memory directly. Caches are placed between them because memory is much slower than registers. Each lower level is slower, bigger, and cheaper.</li>
+        <li>Addresses are first symbolic, then relocatable, and finally absolute. Binding can happen at compile time, at load time, or at execution time, which needs an MMU.</li>
+        <li>The CPU checks every user access against the base and limit registers, which only the kernel can load. The value of a relocation register is added to every logical address.</li>
+        <li>Dynamic loading loads a routine when it is first called. Dynamic linking uses stubs, so that processes can share one copy of a library.</li>
+        <li>In contiguous allocation, the OS chooses a hole by first, best, worst, or next fit. This causes external fragmentation, which compaction can reduce. Allocating in fixed units causes internal fragmentation.</li>
+        <li>Swapping moves whole processes to disk, and it is slow. Segmentation divides a process into segments of different sizes, each with its own base and limit. Paging improves on this with pieces of one size.</li>
       </ul>
     </div>
   </div>
@@ -566,17 +566,17 @@ table.st tr.hot td { background: var(--cx-soft); }
     <table class="glossary">
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td>address binding</td><td>Mapping addresses from one space to another, from symbolic → relocatable → absolute.</td></tr>
-        <tr><td>logical / physical address</td><td>Generated by the CPU / seen by the memory unit.</td></tr>
-        <tr><td>MMU</td><td>Hardware that translates and bounds-checks addresses at run time.</td></tr>
+        <tr><td>address binding</td><td>Mapping addresses from one address space to another (symbolic → relocatable → absolute).</td></tr>
+        <tr><td>logical / physical address</td><td>The address that the CPU generates / the address that the memory unit sees.</td></tr>
+        <tr><td>MMU</td><td>Hardware that translates addresses and checks their bounds at run time.</td></tr>
         <tr><td>base / limit / relocation register</td><td>Start of the legal range / its size / value added to each logical address.</td></tr>
-        <tr><td>dynamic loading / linking</td><td>Load a routine on first call / link a shared library at run time via a stub.</td></tr>
+        <tr><td>dynamic loading / linking</td><td>Loading a routine when it is first called / linking a shared library at run time through a stub.</td></tr>
         <tr><td>hole</td><td>A block of free memory.</td></tr>
-        <tr><td>first / best / worst / next fit</td><td>Hole-selection strategies.</td></tr>
-        <tr><td>external / internal fragmentation</td><td>Free memory in pieces between allocations / unused space inside one.</td></tr>
-        <tr><td>compaction</td><td>Moving allocations together to merge holes.</td></tr>
+        <tr><td>first / best / worst / next fit</td><td>Strategies for choosing a hole.</td></tr>
+        <tr><td>external / internal fragmentation</td><td>Free memory split into pieces between allocations / unused memory inside an allocation.</td></tr>
+        <tr><td>compaction</td><td>Moving allocated partitions next to each other, so that the holes merge.</td></tr>
         <tr><td>swapping, backing store</td><td>Moving whole processes to and from disk.</td></tr>
-        <tr><td>segment, segment table</td><td>A variable-size logical unit / its base and limit per segment.</td></tr>
+        <tr><td>segment, segment table</td><td>A part of a program, such as the stack / the base and limit of each segment.</td></tr>
       </tbody>
     </table>
   </div>
@@ -643,7 +643,7 @@ table.st tr.hot td { background: var(--cx-soft); }
       $$('#lt-s [data-s]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === mode)));
       const mx = Math.log10(3e7) + 0.5;
       $('#lt-rows').innerHTML = L.map(([n, c, sz]) => `<div class="row"><span>${n}</span><span class="track"><span class="fill" style="width:${Math.max(2, (Math.log10(c) + 0.5) / mx * 100).toFixed(1)}%"></span></span><span class="v">${mode === 'cyc' ? fmt(c) + ' cycles' : human(c)} · ${sz}</span></div>`).join('');
-      $('#lt-out').innerHTML = mode === 'cyc' ? 'Each bar is on a <b>log scale</b>. Every tenth of the width is 10× slower. RAM is 200× slower than L1, and a hard disk is 150,000× slower than RAM.' : 'If an L1 hit took one second, a RAM access would take over <b>3 minutes</b>, an SSD read <b>3.5 days</b>, and a hard-disk access almost <b>a year</b>. Therefore, the OS works hard to keep what you need close.';
+      $('#lt-out').innerHTML = mode === 'cyc' ? 'The bars use a <b>log scale</b>, so each further tenth of the width means 10× slower. RAM is 200× slower than L1, and a hard disk is 150,000× slower than RAM.' : 'If an L1 hit took one second, a RAM access would take over <b>3 minutes</b>, an SSD read <b>3.5 days</b>, and a hard-disk access almost <b>a year</b>. This is why the system keeps frequently used data in the faster levels.';
     }
     $('#lt-s').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { mode = b.dataset.s; render(); } });
     $('#lt-reset').addEventListener('click', () => { mode = 'cyc'; render(); });
@@ -668,8 +668,8 @@ table.st tr.hot td { background: var(--cx-soft); }
       const base = moved ? 90000 : 74000;
       const addr = { compile: '74014', load: moved ? '74014 (stale)' : '74014', exec: '14' }[k];
       $('#bd-code').innerHTML = [`<span class="c">// in the binary, after ${k === 'compile' ? 'compiling' : k === 'load' ? 'loading' : 'compiling'}</span>`, `load R1, ${addr}`, `add  R1, 1`, `store R1, ${addr}`, k === 'exec' ? `<span class="c">// relocation register = ${base}</span>` : `<span class="c">// absolute addresses baked in</span>`].map((t) => `<span class="ln">${t}</span>`).join('');
-      $('#bd-mem').innerHTML = [`<span class="c">// physical memory</span>`, `${base}  start of program`, `${base + 14}  count`, moved && k !== 'exec' ? `<span class="c">74014  (someone else's memory now!)</span>` : `<span class="c">   </span>`].map((t) => `<span class="ln">${t}</span>`).join('');
-      const MSG = { compile: moved ? '<b class="bad">Broken.</b> The code still says 74014. However, <code>count</code> is now at 90014. To move the program, you must recompile.' : 'The compiler knew the program would start at 74000 and wrote absolute addresses.', load: moved ? '<b class="bad">Broken until reloaded.</b> The loader patched in 74014 once. Therefore, moving the image in memory leaves stale addresses. Reloading from disk fixes them.' : 'The compiler left "count is 14 bytes in", and the loader added the load address 74000 at load time.', exec: moved ? '<b>Still correct.</b> The code says 14, and the MMU adds the relocation register, now 90000, on every access. Moving the process only changed one register.' : 'The code keeps the logical address 14. At every access, the MMU adds the relocation register.' };
+      $('#bd-mem').innerHTML = [`<span class="c">// physical memory</span>`, `${base}  start of program`, `${base + 14}  count`, moved && k !== 'exec' ? `<span class="c">74014  (now belongs to another process)</span>` : `<span class="c">   </span>`].map((t) => `<span class="ln">${t}</span>`).join('');
+      const MSG = { compile: moved ? '<b class="bad">Broken.</b> The code still says 74014, but <code>count</code> is now at 90014. To move the program, you must recompile it.' : 'The compiler knew that the program would start at 74000, so it wrote absolute addresses into the code.', load: moved ? '<b class="bad">Broken until reloaded.</b> The loader wrote 74014 into the code when it loaded the program. After the move, this address is wrong. If you reload the program from disk, the loader writes the correct addresses.' : 'The compiler wrote that count is 14 bytes from the start. When the loader loaded the program, it added the load address 74000.', exec: moved ? '<b>Still correct.</b> The code says 14, and the MMU adds the relocation register on every access. To move the process, the OS copied it and changed this register to 90000. The code did not change.' : 'The code contains the logical address 14. The MMU adds the relocation register to it at every access.' };
       $('#bd-out').innerHTML = MSG[k];
       $('#bd-move').textContent = moved ? 'Move it back to 74000' : 'Move it to 90000';
     }
@@ -704,7 +704,7 @@ table.st tr.hot td { background: var(--cx-soft); }
       svg.appendChild(el('text', { x: X(hi), y: 64, 'text-anchor': 'middle', class: 'lbl mono', style: 'font-size:10px' }, hi));
       svg.appendChild(el('text', { x: 24, y: 16, class: 'lbl', style: 'font-size:10.5px' }, 'physical memory, with this process in green'));
       const px = X(Math.max(0, phys)); svg.appendChild(el('path', { d: `M${px} 12 V58`, class: 'wire' + (ok ? '' : ' m'), style: 'stroke-width:2.5' }));
-      $('#mu-out').innerHTML = k === 'bl' ? (ok ? `${a} lies in [${b}, ${b + c}), so the access goes ahead unchanged. This scheme only <em>checks</em>. The program must already use physical addresses.` : `<b class="bad">Trap.</b> ${a} is outside [${b}, ${b + c}). The OS gets control and usually kills the process ("segmentation fault").`) : (ok ? `${a} &lt; ${c}, so the address is legal, and ${a} + ${b} = <b>${phys}</b>. The process believes it starts at 0.` : `<b class="bad">Trap.</b> ${a} ≥ limit ${c}. The check happens before relocation. Therefore, the process cannot reach the memory of any other process.`);
+      $('#mu-out').innerHTML = k === 'bl' ? (ok ? `${a} is in the range [${b}, ${b + c}), so the CPU sends this address to memory. This scheme only <em>checks</em> the address and does not change it, so the program must already use physical addresses.` : `<b class="bad">Trap.</b> ${a} is outside [${b}, ${b + c}). The OS gets control and usually kills the process ("segmentation fault").`) : (ok ? `${a} &lt; ${c}, so the address is legal, and ${a} + ${b} = <b>${phys}</b>. The program can use addresses that start at 0, wherever it is in memory.` : `<b class="bad">Trap.</b> ${a} ≥ limit ${c}. The MMU checks the address before it adds the relocation register, so the process cannot access the memory of any other process.`);
     }
     $('#mu-k').addEventListener('click', (e) => { const bt = e.target.closest('[data-k]'); if (bt) { k = bt.dataset.k; build(); } });
     $('#mu-reset').addEventListener('click', () => { V.bl = { a: 300040, b: 300040, c: 120900 }; V.rl = { a: 346, b: 14000, c: 5000 }; k = 'bl'; build(); });
@@ -744,7 +744,7 @@ table.st tr.hot td { background: var(--cx-soft); }
       if (qi >= queue.length) return false;
       const q = queue[qi], before = holes().map((i) => mem[i].size);
       if (alloc(q.s)) { q.st = 'ok'; const left = mem[mem.indexOf(fresh) + 1]; msg = `${q.s} KB placed by ${alg} fit${left && left.t === 'hole' ? `, leaving a ${left.size} KB hole` : ''}. Holes were ${before.join(', ')}.`; }
-      else { q.st = 'fail'; const tot = before.reduce((a, b) => a + b, 0); msg = `<b class="bad">${q.s} KB cannot be placed.</b> Total free memory is ${tot} KB${tot >= q.s ? `, which is enough. However, the largest hole is ${Math.max(...before)} KB. This is <b>external fragmentation</b>. Try Compact` : ''}.`; }
+      else { q.st = 'fail'; const tot = before.reduce((a, b) => a + b, 0); msg = `<b class="bad">${q.s} KB cannot be placed.</b> Total free memory is ${tot} KB${tot >= q.s ? `, which is enough, but the largest hole is only ${Math.max(...before)} KB. This is <b>external fragmentation</b>. Press Compact to see how the OS can solve it` : ''}.`; }
       qi++; return true;
     }
     function render() {
@@ -754,14 +754,14 @@ table.st tr.hot td { background: var(--cx-soft); }
       $('#fa-mem').innerHTML = mem.map((b, i) => `<div class="blk ${b.t === 'other' ? 'used' : b.t}${b === fresh ? ' new' : ''}${i === nx ? ' next' : ''}" data-i="${i}" style="width:${(b.size / total * 100).toFixed(2)}%;${b.t === 'other' ? 'background:var(--bg2);cursor:pointer' : ''}" title="${b.t === 'hole' ? 'hole ' + b.size + ' KB' : (b.n || '') + ' (' + b.size + ' KB)'}">${b.t === 'hole' ? b.size : b.t === 'os' ? 'OS' : b.t === 'other' ? '' : b.n}</div>`).join('');
       const H = holes().map((i) => mem[i].size), free = H.reduce((a, b) => a + b, 0), big = H.length ? Math.max(...H) : 0;
       $('#fa-stats').innerHTML = `<span>holes <b>${H.length}</b></span><span>free <b>${free}</b> KB</span><span>largest hole <b>${big}</b> KB</span><span>fragmentation <b>${free ? Math.round((1 - big / free) * 100) : 0}%</b> of free memory is outside the largest hole</span>`;
-      $('#fa-out').innerHTML = msg || 'Pick an algorithm and place the requests one at a time.';
+      $('#fa-out').innerHTML = msg || 'Choose an algorithm, and then press Next request to place one request at a time.';
       $('#fa-go').disabled = $('#fa-all').disabled = qi >= queue.length;
     }
     $('#fa-a').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { alg = b.dataset.a; const extra = queue.slice(REQ0.length).map((q) => q.s); init(); extra.forEach((s) => queue.push({ s, st: 'wait' })); render(); } });
     $('#fa-go').addEventListener('click', () => { step(); render(); });
     $('#fa-all').addEventListener('click', () => { while (step()); const f = queue.filter((q) => q.st === 'fail').length; msg += ` <br><b>${alg} fit</b> placed ${queue.length - f} of ${queue.length} requests.`; render(); });
-    $('#fa-compact').addEventListener('click', () => { const used = mem.filter((b) => b.t !== 'hole'), free = mem.filter((b) => b.t === 'hole').reduce((a, b) => a + b.size, 0); mem = used.concat(free ? [{ t: 'hole', size: free }] : []); nextPtr = 0; fresh = null; msg = `Memory is compacted. Every allocation slid down, and the free memory became one ${free} KB hole. Compaction copied every moved byte and updated the relocation register of each moved process.`; const failed = queue.filter((q) => q.st === 'fail'); failed.forEach((q) => { q.st = 'wait'; }); if (failed.length) { queue = queue.filter((q) => q.st !== 'wait').concat(failed); qi = queue.length - failed.length; } render(); });
-    $('#fa-mem').addEventListener('click', (e) => { const d = e.target.closest('[data-i]'); if (!d) return; const b = mem[+d.dataset.i]; if (b.t === 'used' || b.t === 'other') { const sz = b.size; b.t = 'hole'; b.n = null; if (b === fresh) fresh = null; coalesce(); msg = `Freed ${sz} KB, and adjacent holes merged.`; render(); } });
+    $('#fa-compact').addEventListener('click', () => { const used = mem.filter((b) => b.t !== 'hole'), free = mem.filter((b) => b.t === 'hole').reduce((a, b) => a + b.size, 0); mem = used.concat(free ? [{ t: 'hole', size: free }] : []); nextPtr = 0; fresh = null; msg = `Memory is compacted. The allocated partitions are now next to each other, and the free memory is one ${free} KB hole. The OS copied every byte that moved and updated the relocation register of each process that moved.`; const failed = queue.filter((q) => q.st === 'fail'); failed.forEach((q) => { q.st = 'wait'; }); if (failed.length) { queue = queue.filter((q) => q.st !== 'wait').concat(failed); qi = queue.length - failed.length; } render(); });
+    $('#fa-mem').addEventListener('click', (e) => { const d = e.target.closest('[data-i]'); if (!d) return; const b = mem[+d.dataset.i]; if (b.t === 'used' || b.t === 'other') { const sz = b.size; b.t = 'hole'; b.n = null; if (b === fresh) fresh = null; coalesce(); msg = `${sz} KB is free again. If there was a hole next to it, the two holes were merged.`; render(); } });
     $('#fa-add').addEventListener('click', () => { const s = Math.max(1, Math.min(999, +$('#fa-n').value || 1)); queue.push({ s, st: 'wait' }); render(); });
     $('#fa-reset').addEventListener('click', () => { alg = 'first'; init(); render(); });
     init(); render();
@@ -795,7 +795,7 @@ table.st tr.hot td { background: var(--cx-soft); }
       SEG.forEach(([n, l, b], i) => { svg.appendChild(el('rect', { x: 120, y: Y(b), width: 110, height: Y(b + l) - Y(b), class: i === s ? 'dbox' : 'fbox' })); svg.appendChild(el('text', { x: 175, y: (Y(b) + Y(b + l)) / 2 + 4, 'text-anchor': 'middle', class: 'lbl', style: 'font-size:10.5px' }, `${i} (${n})`)); });
       [0, 1400, 2400, 3200, 4300, 4700, 5700, 6300, 6700].forEach((a) => svg.appendChild(el('text', { x: 114, y: Y(a) + 4, 'text-anchor': 'end', class: 'lbl mono', style: 'font-size:9.5px' }, a)));
       if (ok) { svg.appendChild(el('path', { d: `M236 ${Y(phys)} H290`, class: 'wire', 'marker-start': 'url(#ah)', style: 'stroke-width:2' })); svg.appendChild(el('text', { x: 292, y: Y(phys) - 4, 'text-anchor': 'end', class: 'lbl mono', style: 'font-size:10.5px' }, phys)); }
-      $('#sg-out').innerHTML = ok ? `Segment ${s} (${nm}) starts at ${base} and is ${lim} bytes long. Offset ${d} is inside, so the address is <b>${phys}</b>.` : `<b class="bad">Trap.</b> Segment ${s} is only ${lim} bytes long, and offset ${d} would run ${d - lim + 1} byte${d - lim ? 's' : ''} past its end.`;
+      $('#sg-out').innerHTML = ok ? `Segment ${s} (${nm}) starts at ${base} and is ${lim} bytes long. Offset ${d} is less than ${lim}, so the address is <b>${phys}</b>.` : `<b class="bad">Trap.</b> Segment ${s} is only ${lim} bytes long, and offset ${d} would run ${d - lim + 1} byte${d - lim ? 's' : ''} past its end.`;
     }
     $('#sg-s').addEventListener('change', render); $('#sg-d').addEventListener('input', render);
     $$('[data-sd]').forEach((b) => b.addEventListener('click', () => { const [s, d] = b.dataset.sd.split(','); $('#sg-s').value = s; $('#sg-d').value = d; render(); }));

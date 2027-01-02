@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lab01 Tutorial · Basecamp 1</title>
-<meta name="description" content="Step-by-step tutorial for Basecamp 1, The Life and Times of a Process. It covers getting the lab, reading a status file by hand, the family tree in ptree.sh, fork, exec and wait in spawn.c, zombies and orphans in undead.c, reading make check, the report, and submitting.">
+<meta name="description" content="Step-by-step tutorial for Basecamp 1, The Life and Times of a Process. It covers getting the lab, reading a status file by hand, the process tree in ptree.sh, fork, exec and wait in spawn.c, zombies and orphans in undead.c, reading make check, the report, and submitting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -43,11 +43,11 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 1 · Weeks 3–5 · due Sun Jan 31</div>
-    <h1>Birth, family, death, and <span class="accent">afterlife</span></h1>
-    <p class="lede">This page walks you through Lab01 step by step. In this lab, you follow one process through its whole life. It is born with <code>fork</code> and <code>exec</code>. It has a family, namely its parent and the process tree. Finally, it dies, and its parent collects its exit status, which brings in zombies and orphans. This page and the header comment of each file in <code>labs/01-processes/submit/</code> are the specification for this lab.</p>
+    <h1>How a process starts, runs, and <span class="accent">ends</span></h1>
+    <p class="lede">This page guides you through Lab01 step by step. In this lab, you follow a process from its start to its end. You first look at the process tree, which shows the parent of every process. Then you create a process with <code>fork</code> and <code>exec</code>, and collect its exit status when it ends. Finally, you see what happens when the parent does not collect the status in time (a zombie), and when the parent ends first (an orphan). This page and the header comment of each file in <code>labs/01-processes/submit/</code> are the specification for this lab.</p>
     <div class="steps-map">
       <div><b>Step 0–1</b>Get the lab, and read a status file by hand</div>
-      <div><b>Step 2</b>ptree.sh, the family tree (shell)</div>
+      <div><b>Step 2</b>ptree.sh, print the process tree (shell)</div>
       <div><b>Step 3–5</b>spawn.c and undead.c (C)</div>
       <div><b>Step 6–8</b>make check, report, and submit</div>
     </div>
@@ -87,7 +87,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 0</div>
     <h2>Get the lab</h2>
-    <p class="ch-lede">Pull Lab01 into your repository, boot the VM with the Lab01 files, and compile the two C files once.</p>
+    <p class="ch-lede">The goal of this step is to get the Lab01 files, boot the VM with them, and compile the two C files once.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -95,16 +95,16 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, pull the new lab.</b></p>
           <div class="code"><span class="ln">git pull upstream main</span><span class="ln">git push</span><span class="ln">ls labs/01-processes/submit     <span class="c"># ptree.sh  report.md  spawn.c  undead.c</span></span></div>
-          <p>Lab01 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release never touches your <code>submit/</code> directories, so your Lab00 work stays as it is.</p>
-          <p>In this lab, you edit the four files below.</p>
+          <p>We release Lab01 in the course repository, which is <code>upstream</code>. The command <code>git pull upstream main</code> copies it into the repository on your laptop, and <code>git push</code> then copies it to your private repository on GitHub. Your Lab00 work does not change, because a release never changes your <code>submit/</code> directories.</p>
+          <p>You will edit these four files in this lab.</p>
           <div class="table-wrap">
             <table class="t">
               <thead><tr><th>file</th><th>what it is</th><th>step</th></tr></thead>
               <tbody>
-                <tr><td>ptree.sh</td><td>Part 1, the family tree (shell)</td><td>Step 2</td></tr>
-                <tr><td>spawn.c</td><td>Part 2, birth with <code>fork</code> and <code>exec</code> (C)</td><td>Step 3</td></tr>
-                <tr><td>undead.c</td><td>Part 3, death and afterlife (C)</td><td>Steps 4–5</td></tr>
-                <tr><td>report.md</td><td>three questions about what your programs made observable</td><td>Step 7</td></tr>
+                <tr><td>ptree.sh</td><td>Part 1, print the process tree (shell)</td><td>Step 2</td></tr>
+                <tr><td>spawn.c</td><td>Part 2, start a program with <code>fork</code> and <code>exec</code> (C)</td><td>Step 3</td></tr>
+                <tr><td>undead.c</td><td>Part 3, create a zombie and an orphan (C)</td><td>Steps 4–5</td></tr>
+                <tr><td>report.md</td><td>three questions about what you saw when you ran your programs</td><td>Step 7</td></tr>
               </tbody>
             </table>
           </div>
@@ -112,20 +112,20 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Boot the VM, and share the Lab01 <code>submit/</code> directory with it.</b></p>
           <div class="code"><span class="ln">SHARE=$PWD/labs/01-processes/submit env/run.sh</span></div>
-          <p>Run it from the repository root. The VM now sees <code>labs/01-processes/submit</code> at <code>/share</code>.</p>
+          <p>Run this command from the repository root. In the VM, the files of <code>labs/01-processes/submit</code> are now in <code>/share</code>.</p>
         </li>
         <li>
           <p><b>In the VM, compile both C files.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">gcc -Wall -Werror -O2 -o /tmp/spawn spawn.c</span><span class="ln">gcc -Wall -Werror -O2 -o /tmp/undead undead.c</span></div>
-          <p>This is the first lab with C. The VM has <code>gcc</code>, so there is nothing to install on your laptop. These are exactly the flags that <code>make check</code> uses. <code>-Wall -Werror</code> turns every warning into an error. <code>-O2</code> turns on optimization, and some warnings, such as an uninitialized variable, appear only when the compiler optimizes. <code>-o /tmp/…</code> puts the binaries outside <code>/share</code>, because they are build products, not part of your submission.</p>
+          <p>This is the first lab in which you write C. You do not have to install a compiler on your laptop, because the VM has <code>gcc</code>. Use exactly these flags, because <code>make check</code> uses them too. With <code>-Wall -Werror</code>, every warning becomes an error. <code>-O2</code> turns on optimization, and you need it here because some warnings, such as the one for an uninitialized variable, appear only when the compiler optimizes. <code>-o /tmp/…</code> puts the compiled programs outside <code>/share</code>, because they are not part of your submission.</p>
         </li>
         <li>
           <p><b>In the VM, run all three programs.</b></p>
           <div class="code"><span class="ln">/tmp/spawn /bin/true</span><span class="ln">/tmp/undead zombie</span><span class="ln">bash ptree.sh 1</span></div>
-          <p>All three print nothing. This is expected, because every <code>TODO</code> is still empty. From now on, you edit on your laptop, save, and then recompile and rerun in the VM.</p>
+          <p>All three print nothing. This is expected, because every <code>TODO</code> is still empty. From now on, edit on your laptop and save, and then compile and run again in the VM.</p>
         </li>
       </ol>
-      <p>Lab01 opens before Lecture 03, which introduces processes. Therefore, a new idea is underlined with a dashed line where you first need it. Click it for a short explanation and a link to the lecture section.</p>
+      <p>Processes are introduced in Lecture 03, but Lab01 opens before that lecture. To help you start early, each new term is underlined with a dashed line where you first need it. Click the term to see a short explanation and a link to the lecture section.</p>
     </div>
   </div>
 </section>
@@ -134,7 +134,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 1</div>
     <h2>Read a status file by hand</h2>
-    <p class="ch-lede">The goal of this step is to learn to read a process's status file, <code>/proc/&lt;pid&gt;/status</code>. This file is where the kernel shows a process's name, state, and parent. Before you write any script, you find the three values that ptree.sh has to print, by hand. Work in the VM.</p>
+    <p class="ch-lede">The goal of this step is to learn to read a process's status file, <code>/proc/&lt;pid&gt;/status</code>. The kernel puts the name, the state, and the parent of a process in this file. In Step 2, your script ptree.sh will read these three values, so you first find them by hand. Do this step in the VM.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -142,40 +142,40 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Print your shell's PID.</b></p>
           <div class="code"><span class="ln">echo $$</span></div>
-          <p>The shell replaces <code>$$</code> with its own PID. The shell is a process like any other, so it has a directory under <code>/proc</code>.</p>
+          <p>The shell replaces <code>$$</code> with its own PID. The shell is also a process, so it has its own directory under <code>/proc</code>.</p>
         </li>
         <li>
           <p><b>Read the first lines of your shell's status file.</b></p>
           <div class="code"><span class="ln">head -8 /proc/$$/status</span></div>
-          <p>Find three lines in the output, and note what ptree.sh has to print from each.</p>
+          <p>You need three of these lines. The table shows what ptree.sh has to print from each of them.</p>
           <div class="table-wrap">
             <table class="t">
               <thead><tr><th>line</th><th>what the file shows</th><th>what ptree.sh prints</th></tr></thead>
               <tbody>
                 <tr><td><code>Name:</code></td><td>the command name, here <code>bash</code></td><td>the name, unchanged (COMM)</td></tr>
                 <tr><td><code>State:</code></td><td>a letter <em>and</em> a word in parentheses, here <code>S (sleeping)</code></td><td>only the capital letter (STATE)</td></tr>
-                <tr><td><code>PPid:</code></td><td>the PID of the <span class="ref" data-sec="L03 §1.1" data-title="Parent and child" data-href="../lectures/03-process.html#s1-1">parent<span class="ref-body">Every process except PID 1 is created by another process, its parent. The new process is the parent's child. Each child has exactly one parent. As such, following parents from any process leads up the process tree to PID 1, its root.</span></span></td><td>the number, unchanged (PPID), which is also the next PID to visit</td></tr>
+                <tr><td><code>PPid:</code></td><td>the PID of the <span class="ref" data-sec="L03 §1.1" data-title="Parent and child" data-href="../lectures/03-process.html#s1-1">parent<span class="ref-body">Every process except PID 1 is created by another process, which is called its parent. The new process is called the child. Each process has exactly one parent, so if you go from a process to its parent, and then to the parent of that one, you always reach PID 1. PID 1 is the root of the process tree.</span></span></td><td>the number, unchanged (PPID), which is also the next PID to visit</td></tr>
               </tbody>
             </table>
           </div>
-          <p>Your shell is in <span class="ref" data-sec="L03 §3.1" data-title="Process states" data-href="../lectures/03-process.html#s3-1">state<span class="ref-body">The lecture names five states, namely new, ready, running, waiting, and terminated. Linux shows a state as a letter. <code>S</code> (sleeping) is the waiting state, for example waiting for a timer or a key press. <code>Z</code> (zombie) is a process that has terminated, but whose parent has not yet called <code>wait()</code> (Step 4).</span></span> <code>S</code>, because it is waiting for <code>head</code> to finish.</p>
+          <p>Your shell is in <span class="ref" data-sec="L03 §3.1" data-title="Process states" data-href="../lectures/03-process.html#s3-1">state<span class="ref-body">The lecture has five states, which are new, ready, running, waiting, and terminated. Linux shows a state as a letter. <code>S</code> (sleeping) is the waiting state. For example, the process is waiting for a timer or a key press. <code>Z</code> (zombie) is a process that has terminated, but whose parent has not yet called <code>wait()</code> (Step 4).</span></span> <code>S</code>, because it is waiting for <code>head</code> to finish.</p>
         </li>
         <li>
           <p><b>Follow the chain by hand up to PID 1.</b></p>
           <div class="code"><span class="ln">grep PPid /proc/$$/status</span><span class="ln">head -8 /proc/&lt;that PPid&gt;/status   <span class="c"># the parent; repeat with its PPid</span></span></div>
-          <p>Repeat until you reach PID 1, and write down each PID, Name, State, and PPid. The last process is <code>systemd</code>, the <code>PID1_COMM</code> you found in Lab00. ptree.sh automates exactly this walk, and you will check it against your notes.</p>
+          <p>Repeat this until you reach PID 1, and write down the PID, Name, State, and PPid of each process. The last one is <code>systemd</code>, which is the <code>PID1_COMM</code> you found in Lab00. Keep your notes, because you will compare them with the output of ptree.sh in Step 2.</p>
         </li>
       </ol>
     </div>
-    <div class="note"><span class="note-tag">A technique you already have</span><p>Lab00 Step 3 showed how to print one field of the line that begins with a given key. The same technique works here. Look at the State line, and find which field is the letter.</p></div>
+    <div class="note"><span class="note-tag">Hint</span><p>In Lab00 Step 3, you printed one field of the line that begins with a given key. You can do the same here. For the State line, first find out which field is the letter.</p></div>
   </div>
 </section>
 
 <section class="chapter" id="s2">
   <div class="ch-head">
     <div class="ch-no">Step 2</div>
-    <h2>ptree.sh, the family tree</h2>
-    <p class="ch-lede">The goal of this step is to print the process tree from one process up to its root. The tree starts with the process itself, then the process that started it, then the process that started that one, and so on up to PID 1. ptree.sh automates the walk you did by hand in Step 1. Given a PID, it prints one line for the process and one for each ancestor, each exactly <code>&lt;PID&gt; &lt;COMM&gt; &lt;STATE&gt; &lt;PPID&gt;</code>.</p>
+    <h2>ptree.sh, print the process tree</h2>
+    <p class="ch-lede">The goal of this step is to write a script that does what you did by hand in Step 1. You give ptree.sh a PID. It prints one line for this process, one line for its parent, one line for the parent of that one, and so on, until it reaches PID 1. Each line has exactly the format <code>&lt;PID&gt; &lt;COMM&gt; &lt;STATE&gt; &lt;PPID&gt;</code>.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
@@ -183,34 +183,34 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>ptree.sh</code>.</b></p>
-          <p>It gives the output format, which the checks compare exactly. It also gives the one rule. Read only <code>/proc/&lt;pid&gt;/status</code>, and do not call <code>ps</code> or <code>pstree</code>.</p>
+          <p>The header describes the output format. Your output has to match it exactly, because the checks compare the text. There is also one rule. You may read only <code>/proc/&lt;pid&gt;/status</code>, and you may not call <code>ps</code> or <code>pstree</code>.</p>
         </li>
         <li>
           <p><b>Plan the loop in words.</b></p>
-          <p>The loop keeps a "current PID", which starts as the argument. Each pass does three things. First, it reads the three values for the current PID from its status file. Second, it prints the line. Third, it stops if the current PID is 1. Otherwise, the parent becomes the current PID.</p>
+          <p>Use a variable for the "current PID", and set it to the argument at the beginning. In each pass, the loop reads the three values of the current PID from its status file and prints the line. If the current PID is 1, the loop stops. If not, the current PID becomes the PID of the parent, and the loop continues.</p>
         </li>
         <li>
           <p><b>On your laptop, write one pass only, without the loop. In the VM, run it on your shell.</b></p>
           <div class="code"><span class="ln">bash /share/ptree.sh $$</span></div>
-          <p>It prints one line. Compare it with the first line of your notes from Step 1. Getting one line exactly right first is easier than debugging the whole loop.</p>
+          <p>It prints one line. Compare it with the first line of your notes from Step 1. Get this one line right before you write the loop, because it is easier to debug.</p>
         </li>
         <li>
           <p><b>On your laptop, add the loop. In the VM, run the same command again.</b></p>
-          <p>Now the output matches the whole chain from Step 1. The last line is <code>1 systemd S 0</code>, and nothing is printed after it. In every line, the 4th field equals the 1st field of the next line.</p>
+          <p>The output should now match all your notes from Step 1. The last line is <code>1 systemd S 0</code>, and nothing is printed after it. In every line, the 4th field equals the 1st field of the next line.</p>
         </li>
         <li>
           <p><b>In the VM, run ptree.sh on a process you started.</b></p>
           <div class="code"><span class="ln">sleep 60 &amp;</span><span class="ln">bash /share/ptree.sh $!</span></div>
-          <p>The <code>&amp;</code> starts <code>sleep</code> in the background, so the prompt returns at once. The shell replaces <code>$!</code> with the PID of the process it last started in the background. Therefore, the first line is the sleep, <code>&lt;its PID&gt; sleep S &lt;your shell's PID&gt;</code>. It is in state <code>S</code> because it is waiting for a timer. <code>make check</code> runs exactly this test.</p>
+          <p>The <code>&amp;</code> starts <code>sleep</code> in the background, so you get the prompt back at once and can run the next command. The shell replaces <code>$!</code> with the PID of the last process it started in the background, which is the sleep here. The first line of the output is therefore <code>&lt;its PID&gt; sleep S &lt;your shell's PID&gt;</code>. The state is <code>S</code> because the process is waiting for a timer. <code>make check</code> runs exactly this test.</p>
         </li>
       </ol>
     </div>
     <figure class="fig">
       <div class="code"><span class="ln"><span class="c"># item 4: your shell's chain</span></span><span class="ln">bash /share/ptree.sh $$</span><span class="ln hl">203 bash S 166</span><span class="ln hl">166 login S 1</span><span class="ln hl">1 systemd S 0</span><span class="ln"> </span><span class="ln"><span class="c"># item 5: a process you started</span></span><span class="ln">sleep 60 &amp;</span><span class="ln">[1] 214                  <span class="c"># bash: job 1, PID 214</span></span><span class="ln">bash /share/ptree.sh $!</span><span class="ln hl">214 sleep S 203</span><span class="ln hl">203 bash S 166</span><span class="ln hl">166 login S 1</span><span class="ln hl">1 systemd S 0</span></div>
-      <figcaption><span class="fno">Fig. 2.1</span>Sample output in the VM console. Your PIDs differ, but the shape is the same. Read each line as PID, COMM, STATE, and PPID. The PPID of each line is the PID of the next. The console shell's parent is <code>login</code>, which logged you in, and its parent is <code>systemd</code>.</figcaption>
+      <figcaption><span class="fno">Fig. 2.1</span>Sample output in the VM console. Your PIDs will be different, but the format is the same. Each line shows PID, COMM, STATE, and PPID, and the PPID of each line is the PID of the next line. The parent of the console shell is <code>login</code>, which is the program that logged you in, and its parent is <code>systemd</code>.</figcaption>
     </figure>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>An error that mentions <code>/proc/0</code>.</b> The loop did not stop after PID 1, and there is no process 0. <b>STATE shows <code>S (sleeping)</code> or <code>(sleeping)</code>.</b> You printed the wrong field of the State line. <b><code>no-ps</code> fails although you never ran ps.</b> The check looks for the <em>word</em> <code>ps</code> anywhere outside comments, so a variable named <code>ps</code> also fails it.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>An error that mentions <code>/proc/0</code>.</b> The loop did not stop after PID 1. It tried to read the status file of process 0, which does not exist. <b>STATE shows <code>S (sleeping)</code> or <code>(sleeping)</code>.</b> You printed the wrong part of the State line. <b><code>no-ps</code> fails although you never ran ps.</b> The check searches for the <em>word</em> <code>ps</code> anywhere outside comments, so it also fails if you have a variable named <code>ps</code>.</p></div>
   </div>
 </section>
 
@@ -218,41 +218,41 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 3</div>
     <h2>spawn.c, with fork, exec, and wait</h2>
-    <p class="ch-lede">The goal of this step is to learn how a new process is created and starts a new program, which is what a shell does for every command you type. <code>spawn &lt;program&gt; [args…]</code> runs the program in a child, then prints exactly <code>CHILD &lt;pid&gt; EXITED &lt;status&gt;</code>.</p>
+    <p class="ch-lede">The goal of this step is to write a program that starts another program in a new process, as a shell does for every command you type. The command <code>spawn &lt;program&gt; [args…]</code> runs the program in a child process. When the child ends, spawn prints exactly <code>CHILD &lt;pid&gt; EXITED &lt;status&gt;</code>.</p>
   </div>
   <div class="sec">
     <div class="prose">
-      <p>A shell runs every command you type with three <span class="ref" data-sec="L02 §2.1" data-title="System call" data-href="../lectures/02-os-services.html#s2-1">system calls<span class="ref-body">A system call is how a program asks the kernel to do something it cannot do itself, such as create a process. In C, you call it like an ordinary function, and the C library passes the request to the kernel.</span></span>. spawn.c is a shell that runs one command. Each of its three <code>TODO</code>s is one of these calls.</p>
+      <p>To run a command, a shell uses three <span class="ref" data-sec="L02 §2.1" data-title="System call" data-href="../lectures/02-os-services.html#s2-1">system calls<span class="ref-body">Some operations, such as creating a process, can only be done by the kernel. A program asks the kernel to do such an operation by making a system call. In C, you call it like an ordinary function, and the C library passes the request to the kernel.</span></span>. Your program spawn.c does the same for one command. It has three <code>TODO</code>s, and you write one of these calls in each of them.</p>
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>spawn.c</code>.</b></p>
-          <p>It gives the one line that spawn prints. It also gives one more rule. If the program cannot be run, the child exits with status 127.</p>
+          <p>The header describes the one line that spawn prints. It also has one more rule. If the program cannot be run, the child has to exit with status 127.</p>
         </li>
         <li>
           <p><b>In the VM, see where 127 comes from. Ask the shell to run a program that does not exist.</b></p>
           <div class="code"><span class="ln">/nonexistent; echo $?</span><span class="ln hl">-bash: /nonexistent: No such file or directory</span><span class="ln hl">127</span></div>
-          <p>The <code>;</code> separates two commands, which run one after the other. First, the shell tries to run <code>/nonexistent</code>. It cannot, so it prints an error, and it gives the command the exit status 127. Second, <code>echo $?</code> prints that status, because the shell replaces <code>$?</code> with the exit status of the last command. As such, 127 is the shell's convention for "command not found". spawn follows the same convention.</p>
+          <p>The <code>;</code> separates two commands, which run one after the other. First, the shell tries to run <code>/nonexistent</code>. This program does not exist, so the shell prints an error and sets the exit status of the command to 127. Then <code>echo $?</code> prints this status, because the shell replaces <code>$?</code> with the exit status of the last command. Shells use 127 to mean "command not found", and spawn has to use the same number.</p>
         </li>
         <li>
-          <p><b>TODO 1. Create the child with <span class="ref" data-sec="L03 §1.2" data-title="fork()" data-href="../lectures/03-process.html#s1-2"><code>fork</code><span class="ref-body"><code>fork()</code> creates a new process that is a copy of the caller. Both processes continue from the same point, just after <code>fork()</code> returns. However, the return value differs. The child gets 0, and the parent gets the child's PID. A return value of −1 means the call failed.</span></span>.</b></p>
-          <p>Read <a href="https://man7.org/linux/man-pages/man2/fork.2.html" target="_blank" rel="noopener">fork(2)</a>, section RETURN VALUE. It lists three cases, and your code needs a branch for each. To see the two returns, temporarily add <code>printf("pid %d\n", getpid());</code> right after the call, then compile and run <code>/tmp/spawn /bin/true</code>. The line appears twice, with two different PIDs. Delete the line before you go on.</p>
+          <p><b>TODO 1. Create the child with <span class="ref" data-sec="L03 §1.2" data-title="fork()" data-href="../lectures/03-process.html#s1-2"><code>fork</code><span class="ref-body"><code>fork()</code> creates a new process that is a copy of the caller. Both processes continue from the same point, just after <code>fork()</code> returns, but they get different return values. The child gets 0, and the parent gets the child's PID. If the call fails, it returns −1 and there is no child.</span></span>.</b></p>
+          <p>Read <a href="https://man7.org/linux/man-pages/man2/fork.2.html" target="_blank" rel="noopener">fork(2)</a>, section RETURN VALUE. It describes three cases, and your code needs a branch for each of them. To see that the call returns in two processes, temporarily add <code>printf("pid %d\n", getpid());</code> right after the call, then compile and run <code>/tmp/spawn /bin/true</code>. The output has two lines with two different PIDs, because both the parent and the child run this line. Delete the line before you continue.</p>
         </li>
         <li>
-          <p><b>TODO 2. In the child, replace the program with <span class="ref" data-sec="L03 §1.4" data-title="exec()" data-href="../lectures/03-process.html#s1-4"><code>exec</code><span class="ref-body">The <code>exec</code> family loads a new program into the calling process. The old program's code is gone, so a successful <code>exec</code> never returns. If it returns at all, it failed.</span></span>.</b></p>
-          <p>Read <a href="https://man7.org/linux/man-pages/man3/exec.3.html" target="_blank" rel="noopener">exec(3)</a>, and find what the second argument of <code>execv</code> must look like. Then work out why <code>&amp;argv[1]</code> already has that shape. If <code>execv</code> returns, the child must leave with status 127, as the header says.</p>
+          <p><b>TODO 2. In the child, replace the program with <span class="ref" data-sec="L03 §1.4" data-title="exec()" data-href="../lectures/03-process.html#s1-4"><code>exec</code><span class="ref-body">The <code>exec</code> functions load a new program into the process that calls them. The new program replaces the old one, so a successful <code>exec</code> never returns to the old code. If it returns, it has failed.</span></span>.</b></p>
+          <p>Read <a href="https://man7.org/linux/man-pages/man3/exec.3.html" target="_blank" rel="noopener">exec(3)</a>, and find what the second argument of <code>execv</code> must look like. Then work out why <code>&amp;argv[1]</code> already has this form. If <code>execv</code> returns, the program could not be run, so the child must exit with status 127.</p>
         </li>
         <li>
-          <p><b>TODO 3. In the parent, <span class="ref" data-sec="L03 §2.1" data-title="exit and wait" data-href="../lectures/03-process.html#s2-1">wait<span class="ref-body">A process ends with <code>exit()</code>, and its exit status goes to its parent. The parent collects it with <code>wait()</code>, or with <code>waitpid()</code> for one particular child. Until the parent collects it, the kernel keeps the status.</span></span> for the child, and print the line.</b></p>
-          <p>Read <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a>, which also documents <code>waitpid</code>. Note that the status that <code>waitpid</code> fills in is not the exit status itself. It packs the exit status together with other information, and the macros <code>WIFEXITED</code> and <code>WEXITSTATUS</code> unpack it.</p>
+          <p><b>TODO 3. In the parent, <span class="ref" data-sec="L03 §2.1" data-title="exit and wait" data-href="../lectures/03-process.html#s2-1">wait<span class="ref-body">A process ends with <code>exit()</code>, and its exit status is for its parent. The parent collects the status with <code>wait()</code>, or with <code>waitpid()</code> if it wants to wait for one particular child. The kernel keeps the status until the parent collects it.</span></span> for the child, and print the line.</b></p>
+          <p>Read <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a>, which also documents <code>waitpid</code>. The status that <code>waitpid</code> gives you is one number that contains the exit status together with other information. To get the exit status out of it, use the macros <code>WIFEXITED</code> and <code>WEXITSTATUS</code>.</p>
         </li>
         <li>
-          <p><b>In the VM, compile, and run the four contract runs.</b></p>
+          <p><b>In the VM, compile, and run the four test commands.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -o /tmp/spawn spawn.c</span><span class="ln">/tmp/spawn /bin/true              <span class="c"># CHILD &lt;pid&gt; EXITED 0</span></span><span class="ln">/tmp/spawn /bin/false             <span class="c"># CHILD &lt;pid&gt; EXITED 1</span></span><span class="ln">/tmp/spawn /bin/echo hello        <span class="c"># hello, and only then the CHILD line</span></span><span class="ln">/tmp/spawn /no/such/program       <span class="c"># CHILD &lt;pid&gt; EXITED 127</span></span></div>
-          <p><code>make check</code> runs exactly these four. Note that <code>hello</code> must appear before the <code>CHILD</code> line. Ask yourself why that order is guaranteed, given that the parent waits.</p>
+          <p><code>make check</code> runs exactly these four commands. In the third one, <code>hello</code> must appear before the <code>CHILD</code> line. Think about why this order is guaranteed when the parent waits.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>Status 256 instead of 1.</b> You printed the packed status without unpacking it. <b>Two CHILD lines for a missing program.</b> After <code>exec</code> failed, the child kept going and ran the parent's code too. <b>A status other than 127 for a missing program.</b> The failure path does not exit with 127. <b><code>hello</code> is missing.</b> Look again at what you passed as the argument vector.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>Status 256 instead of 1.</b> You printed the number from the wait call directly. Use the macros to get the exit status. <b>Two CHILD lines for a missing program.</b> After <code>exec</code> failed, the child did not exit, so it continued and also ran the parent's code. <b>A status other than 127 for a missing program.</b> The child does not exit with 127 after exec fails. <b><code>hello</code> is missing.</b> Check what you passed as the argument vector in TODO 2.</p></div>
   </div>
 </section>
 
@@ -260,14 +260,14 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 4</div>
     <h2>undead zombie</h2>
-    <p class="ch-lede">The goal of this step is to see what remains of a process after it dies, and why. <code>undead zombie</code> makes a child that has died but stays visible for 10 seconds, until its parent collects it.</p>
+    <p class="ch-lede">The goal of this step is to see what the kernel keeps of a process after it has ended, and why. <code>undead zombie</code> creates a child that ends at once. You can still see this child for 10 seconds, until its parent collects its exit status.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>On your laptop, read the zombie part of the header of <code>undead.c</code>.</b></p>
-          <p>It gives the timeline below.</p>
+          <p>It describes what the two processes do, as in the table below.</p>
           <div class="table-wrap">
             <table class="t">
               <thead><tr><th>who</th><th>does what, in order</th></tr></thead>
@@ -277,34 +277,34 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
               </tbody>
             </table>
           </div>
-          <p>During the 10 seconds, the child is a <span class="ref" data-sec="L03 §2.2" data-title="Zombie" data-href="../lectures/03-process.html#s2-2">zombie<span class="ref-body">A zombie is a child that has terminated, but whose parent has not yet called <code>wait()</code>. The kernel has freed most of it. However, it keeps an entry for it, so that the parent can still collect the exit status. Its state is <code>Z</code>.</span></span>. Waiting and decoding work as in Step 3.</p>
+          <p>During the 10 seconds, the child is a <span class="ref" data-sec="L03 §2.2" data-title="Zombie" data-href="../lectures/03-process.html#s2-2">zombie<span class="ref-body">A zombie is a child that has terminated, but whose parent has not yet called <code>wait()</code>. The kernel has freed most of its resources, but it keeps an entry for the child so that the parent can still collect the exit status. The state of a zombie is <code>Z</code>.</span></span>. To wait for the child and to get its exit status, use the same calls as in Step 3.</p>
         </li>
         <li>
           <p><b>Write the zombie part, and flush before you sleep.</b></p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">Buffering</span><p><code>printf</code> does not write to the output right away. It puts the text into a buffer in your process's memory. The C library writes the buffer out when it is full, when the process exits, or when you call <a href="https://man7.org/linux/man-pages/man3/fflush.3.html" target="_blank" rel="noopener"><code>fflush(stdout)</code></a>. On a terminal, a newline also writes it out. In a file, which is where the checker sends your output, a newline does not. Therefore, without <code>fflush</code>, the <code>CHILD</code> line reaches the file only when the process exits, 10 seconds too late for anyone watching. Recitation 03, <a href="../recitations/r03-fork-exec-wait.html#a">Part 1</a>, shows the same buffer copied by <code>fork</code>.</p></div>
+    <div class="note note-warn"><span class="note-tag">Buffering</span><p><code>printf</code> does not write to the output right away. It first puts the text into a buffer in the memory of your process. The C library writes the buffer to the output when it is full, when the process exits, or when you call <a href="https://man7.org/linux/man-pages/man3/fflush.3.html" target="_blank" rel="noopener"><code>fflush(stdout)</code></a>. If the output is a terminal, a newline also causes this write, but if the output is a file, it does not. The checker sends your output to a file. Without <code>fflush</code>, the <code>CHILD</code> line therefore reaches the file only when the process exits, which is 10 seconds too late for the checker. Recitation 03, <a href="../recitations/r03-fork-exec-wait.html#a">Part 1</a>, shows what happens when <code>fork</code> copies this buffer.</p></div>
     <div class="prose">
       <ol start="3">
         <li>
-          <p><b>In the VM, compile, and run the zombie act in the background, with its output in a file.</b></p>
+          <p><b>In the VM, compile, and run the zombie part in the background, with its output in a file.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -o /tmp/undead undead.c</span><span class="ln">/tmp/undead zombie &gt; /tmp/z.out &amp;</span><span class="ln">cat /tmp/z.out                    <span class="c"># CHILD &lt;pid&gt;, right away</span></span></div>
-          <p>The output goes to a file because that is what the checker does, and it is the case in which a missing flush shows up. The <code>CHILD</code> line must be there at once. If the file is still empty, go back to the Buffering note.</p>
+          <p>Send the output to a file, because the checker does the same and because you can notice a missing flush only in this case. The <code>CHILD</code> line must be in the file at once. If the file is still empty, read the Buffering note again.</p>
         </li>
         <li>
           <p><b>Within the 10 seconds, look at the child from outside.</b></p>
           <div class="code"><span class="ln">grep State /proc/&lt;that pid&gt;/status      <span class="c"># State: Z (zombie)</span></span><span class="ln">ps -o pid,ppid,stat,comm -p &lt;that pid&gt;  <span class="c"># STAT is Z</span></span></div>
-          <p>The child has exited. However, its directory under <code>/proc</code> still exists, because the parent has not collected it yet. You may use <code>ps</code> here at the prompt. Only ptree.sh must not use it.</p>
+          <p>The child has exited, but its directory under <code>/proc</code> still exists because the parent has not collected its exit status yet. You may use <code>ps</code> here, because you type it at the prompt. Only the script ptree.sh must not use it.</p>
         </li>
         <li>
           <p><b>Wait for the program to finish, and look again.</b></p>
           <div class="code"><span class="ln">wait                              <span class="c"># returns when the 10 s are over</span></span><span class="ln">cat /tmp/z.out                    <span class="c"># now also REAPED &lt;pid&gt; STATUS 42</span></span><span class="ln">ls /proc/&lt;that pid&gt;               <span class="c"># No such file or directory</span></span></div>
-          <p>The shell's <code>wait</code> waits for your background job, as your C code waits for its child. After the parent collected the status, the kernel removed the child for good, and its directory is gone.</p>
+          <p>The <code>wait</code> command of the shell waits for your background job, in the same way as your C code waits for its child. When the parent collected the exit status, the kernel no longer needed the entry for the child and removed it. This is why the directory no longer exists.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>/tmp/z.out</code> stays empty for 10 seconds, then everything appears at once.</b> The output sat in the buffer, so the flush must come before the sleep. <b>The state is never Z.</b> Either the parent waits before it sleeps, or the child does not exit at once. <b><code>STATUS 10752</code>.</b> The packed status again, as in Step 3.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>/tmp/z.out</code> stays empty for 10 seconds, then everything appears at once.</b> The output stayed in the buffer until the process exited. Flush before the sleep. <b>The state is never Z.</b> Either the parent calls wait before it sleeps, or the child does not exit at once. <b><code>STATUS 10752</code>.</b> You printed the number from the wait call directly. Get the exit status out of it as in Step 3.</p></div>
   </div>
 </section>
 
@@ -312,7 +312,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 5</div>
     <h2>undead orphan</h2>
-    <p class="ch-lede">The goal of this step is to see what happens to a child when its parent dies first. <code>undead orphan</code> makes such a child, and you find its new parent with ptree.sh.</p>
+    <p class="ch-lede">The goal of this step is to see what happens to a child when its parent ends first. <code>undead orphan</code> creates such a child, and you use ptree.sh to find its new parent.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -328,21 +328,21 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
               </tbody>
             </table>
           </div>
-          <p>Note that the child prints this time, and it prints its <em>own</em> PID. Therefore, the number comes from a different place than in the zombie act. See <a href="https://man7.org/linux/man-pages/man2/getpid.2.html" target="_blank" rel="noopener">getpid(2)</a>. The flush rule from Step 4 applies here too.</p>
+          <p>This time the child prints the line, and it prints its <em>own</em> PID. In the zombie part, the parent printed the PID of its child, so here you need another way to get the number. See <a href="https://man7.org/linux/man-pages/man2/getpid.2.html" target="_blank" rel="noopener">getpid(2)</a>. As in Step 4, you have to flush before the sleep.</p>
         </li>
         <li>
-          <p><b>In the VM, compile, and run the orphan act.</b></p>
+          <p><b>In the VM, compile, and run the orphan part.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -o /tmp/undead undead.c</span><span class="ln">/tmp/undead orphan &gt; /tmp/o.out   <span class="c"># the prompt returns at once</span></span><span class="ln">cat /tmp/o.out                     <span class="c"># CHILD &lt;pid&gt;</span></span></div>
-          <p>The prompt returns at once, because the shell waits only for the parent, and the parent is already gone. The child is still sleeping. It is now an <span class="ref" data-sec="L03 §2.2" data-title="Orphan" data-href="../lectures/03-process.html#s2-2">orphan<span class="ref-body">An orphan is a child whose parent terminated without waiting for it. The kernel gives it a new parent, so that someone will still collect its exit status when it ends.</span></span>.</p>
+          <p>You get the prompt back at once, because the shell waits only for the parent, and the parent has already exited. The child is still sleeping. It is now an <span class="ref" data-sec="L03 §2.2" data-title="Orphan" data-href="../lectures/03-process.html#s2-2">orphan<span class="ref-body">An orphan is a child whose parent terminated without waiting for it. The kernel gives it a new parent, so that there is still a process that collects its exit status when it ends.</span></span>.</p>
         </li>
         <li>
           <p><b>Within the 10 seconds, find out who the parent is now.</b></p>
           <div class="code"><span class="ln">grep PPid /proc/&lt;that pid&gt;/status</span><span class="ln">bash /share/ptree.sh &lt;that pid&gt;     <span class="c"># your own tool, on your own orphan</span></span></div>
-          <p>The parent that started the child no longer exists. Compare the new PPid with your chain from Step 1. <code>make check</code> expects this PPid to be <code>1</code>.</p>
+          <p>The process that started the child no longer exists, so the PPid now shows a different parent. Compare it with your notes from Step 1. <code>make check</code> expects this PPid to be <code>1</code>.</p>
         </li>
       </ol>
     </div>
-    <div class="note"><span class="note-tag">If the PPid is not 1</span><p>First, check that the parent really exits at once. Second, check that you read the PPid within the 10 seconds, while the child is still alive.</p></div>
+    <div class="note"><span class="note-tag">If the PPid is not 1</span><p>First, check that the parent really exits at once. Then check that you read the PPid within the 10 seconds, because the child exists only during this time.</p></div>
   </div>
 </section>
 
@@ -350,7 +350,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 6</div>
     <h2>make check, and reading a failure</h2>
-    <p class="ch-lede"><code>make check</code> runs the same checks that grading runs, in a fresh VM. Therefore, a pass on your laptop is a pass in grading.</p>
+    <p class="ch-lede">The goal of this step is to test your programs before you submit them. <code>make check</code> boots a new VM and runs the same checks that we use for grading, so a check that passes on your laptop also passes in grading.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -361,8 +361,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         </li>
         <li>
           <p><b>Read the result.</b></p>
-          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Checks that the released files already pass, such as <code>boot</code>, earn no points. However, you lose points if one of them fails.</p>
-          <p>If every check passes, the last line ends with <code>status=pass passes=20 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. Each other check points to one step on this page, as the table below shows.</p>
+          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The other 20 points are for the three report questions, which the course staff grade by hand. Some checks, such as <code>boot</code>, already pass with the released files. You get no points for passing them, but you lose points if one of them fails.</p>
+          <p>If every check passes, the last line ends with <code>status=pass passes=20 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> test the VM and not your files. If one of them fails, go back to Lab00 Step 1. For every other check, the table below shows which step of this page to read again.</p>
         </li>
       </ol>
     </div>
@@ -376,10 +376,10 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
           <tr><td>ptree-last</td><td>the last line is exactly <code>1 systemd S 0</code></td><td>Step 2, item 4</td></tr>
           <tr><td>ptree-chain</td><td>each line's PPID is the next line's PID</td><td>Step 2, item 4</td></tr>
           <tr><td>spawn-compiles</td><td><code>gcc -Wall -Werror -O2</code> succeeds</td><td>Step 0, item 3</td></tr>
-          <tr><td>spawn-true, spawn-false, spawn-echo, spawn-127</td><td>the four contract runs</td><td>Step 3, item 6</td></tr>
+          <tr><td>spawn-true, spawn-false, spawn-echo, spawn-127</td><td>the four test commands</td><td>Step 3, item 6</td></tr>
           <tr><td>undead-compiles</td><td>the same flags, for undead.c</td><td>Step 0, item 3</td></tr>
-          <tr><td>zombie-observed</td><td>state <code>Z</code> is seen from outside during the sleep</td><td>Step 4, items 3–4</td></tr>
-          <tr><td>zombie-reaped, zombie-gone</td><td>the REAPED line is right, and <code>/proc/&lt;pid&gt;</code> is gone afterwards</td><td>Step 4, item 5</td></tr>
+          <tr><td>zombie-observed</td><td>another process can see state <code>Z</code> during the sleep</td><td>Step 4, items 3–4</td></tr>
+          <tr><td>zombie-reaped, zombie-gone</td><td>the REAPED line is right, and <code>/proc/&lt;pid&gt;</code> no longer exists afterwards</td><td>Step 4, item 5</td></tr>
           <tr><td>orphan-ppid1</td><td>the sleeping child's <code>PPid:</code> becomes 1</td><td>Step 5</td></tr>
         </tbody>
       </table>
@@ -387,11 +387,11 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <div class="prose">
       <ol start="3">
         <li>
-          <p><b>If an undead check fails, rerun that act with its output in a file.</b></p>
-          <p>The undead checks read your output from a <strong>file</strong>, not a terminal. Therefore, a program can look right on the terminal and still fail. Rerun it exactly as in Step 4 or Step 5, with <code>&gt; /tmp/z.out</code> or <code>&gt; /tmp/o.out</code>.</p>
+          <p><b>If an undead check fails, run that part again with its output in a file.</b></p>
+          <p>The undead checks read your output from a <strong>file</strong>. Therefore, a program without the flush can look right on a terminal and still fail a check. Run your program exactly as in Step 4 or Step 5, with <code>&gt; /tmp/z.out</code> or <code>&gt; /tmp/o.out</code>.</p>
         </li>
       </ol>
-      <p>Note that <code>report-present</code> passes as soon as <code>report.md</code> is not empty, and the file already holds the three questions. Therefore, this check passing does not mean your report is done.</p>
+      <p>The check <code>report-present</code> passes when <code>report.md</code> is not empty. The released file already contains the three questions, so this check passes even if you have not written any answer.</p>
     </div>
   </div>
 </section>
@@ -400,26 +400,26 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 7</div>
     <h2>The report</h2>
-    <p class="ch-lede"><code>submit/report.md</code> already holds three questions. Each asks what your programs made observable, so answer each one from an experiment you ran. Each item below tells you how to investigate, not what the answer is.</p>
+    <p class="ch-lede">The goal of this step is to answer the three questions that are already in <code>submit/report.md</code>. Each question is about something you can see when you run your programs, so use your own experiments to answer it. The items below tell you how to investigate each question, but they do not give you the answer.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>Question 1. "In <code>undead zombie</code>, the child is dead for 10 seconds but still has an entry in <code>/proc</code>. What is the kernel keeping alive, and for whom? What single line of parent code makes it disappear?"</b></p>
-          <p>Run the zombie act as in Step 4. During the 10 seconds, compare the zombie's status file with a live process's status file.</p>
+          <p>Run the zombie part as in Step 4. During the 10 seconds, compare the status file of the zombie with the status file of a process that has not ended.</p>
           <div class="code"><span class="ln">cat /proc/&lt;zombie pid&gt;/status</span><span class="ln">cat /proc/$$/status               <span class="c"># a live process, your shell</span></span></div>
-          <p>Ask what is still there and what is missing. Then reread the zombie card in Step 4, and ask what the parent gets from <code>wait</code> that it could get no other way.</p>
+          <p>Look at what is still in the zombie's file and what is missing. Then read the explanation of zombie in Step 4 again, and think about what the parent gets from <code>wait</code> that it cannot get in any other way.</p>
         </li>
         <li>
           <p><b>Question 2. "Run <code>/tmp/spawn /bin/sleep 20</code> in the background, read <code>/proc/&lt;pid&gt;/status</code> of the sleeping child from your shell, and compare its <code>Name</code>, <code>Pid</code> and <code>PPid</code> lines with the <code>CHILD</code> line that spawn prints when the sleep ends. Using L03 §1.4, say what exec replaced and which values it kept, and why."</b></p>
-          <p>spawn waits for its child, so start it in the background with <code>&amp;</code>. Then <code>$!</code> is spawn's PID, and <code>ps --ppid</code> lists spawn's children, as in <a href="../recitations/r03-fork-exec-wait.html#c">Recitation 03, Part 3</a>.</p>
+          <p>Start spawn in the background with <code>&amp;</code>, because it waits for its child and you need the prompt during this time. Then <code>$!</code> is the PID of spawn, and <code>ps --ppid</code> lists the children of spawn, as in <a href="../recitations/r03-fork-exec-wait.html#c">Recitation 03, Part 3</a>.</p>
           <div class="code"><span class="ln">/tmp/spawn /bin/sleep 20 &amp;</span><span class="ln">ps -o pid,ppid,stat,comm --ppid $!    <span class="c"># the sleeping child, with its PID</span></span><span class="ln">head -8 /proc/&lt;that pid&gt;/status</span><span class="ln">wait                                  <span class="c"># the CHILD line, when the sleep ends</span></span></div>
-          <p>Right after <code>fork</code>, the child was a copy of spawn. For each of the three lines, ask whether it would have looked the same before <code>exec</code>. Then reread <a href="../lectures/03-process.html#s1-4">L03 §1.4</a> and the exec card in Step 3.</p>
+          <p>Right after <code>fork</code>, the child was a copy of spawn. For each of the three lines, decide whether it was the same before <code>exec</code>. Then read <a href="../lectures/03-process.html#s1-4">L03 §1.4</a> and the explanation of exec in Step 3 again.</p>
         </li>
         <li>
           <p><b>Question 3. "Who adopted your orphan, and which two observations from your own run show it? According to L03 §2.2, would the adopter change if PID 1 ran a program other than systemd?"</b></p>
-          <p>Step 5, item 3, looked at the orphan in two ways. Write down what each one printed. For the second part, reread the orphan rule in <a href="../lectures/03-process.html#s2-2">L03 §2.2</a>, and decide whether it names a program or a PID.</p>
+          <p>In Step 5, item 3, you looked at the orphan in two ways. Write down what each of them printed. For the second part of the question, read the rule for orphans in <a href="../lectures/03-process.html#s2-2">L03 §2.2</a> again, and decide whether the rule is about a program or about a PID.</p>
         </li>
       </ol>
     </div>
@@ -430,7 +430,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 8</div>
     <h2>Submit</h2>
-    <p class="ch-lede">We grade what is on GitHub at the deadline.</p>
+    <p class="ch-lede">The goal of this step is to put your files on GitHub, because we grade what is there at the deadline.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -438,7 +438,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, commit your four files, and push.</b></p>
           <div class="code"><span class="ln">git add labs/01-processes/submit/ptree.sh labs/01-processes/submit/spawn.c \</span><span class="ln">        labs/01-processes/submit/undead.c labs/01-processes/submit/report.md</span><span class="ln">git commit -m "Lab01"</span><span class="ln">git push</span></div>
-          <p>Add only these four files. Compiled binaries stay in the VM's <code>/tmp</code>.</p>
+          <p>Add only these four files. You do not submit the compiled programs, which are in <code>/tmp</code> of the VM.</p>
         </li>
         <li>
           <p><b>Open your repository on GitHub, and check the files.</b></p>

@@ -78,8 +78,8 @@
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 21 · Interactive notes</div>
-    <h1>Two more illusions,<br>a reliable pipe, and a <span class="accent">whole machine</span></h1>
-    <p class="lede">Throughout the semester, the OS builds illusions. It makes a private CPU out of time slices, private memory out of page tables, and files out of blocks. In this lecture, we add two more illusions. First, the network stack turns a lossy, reordering Internet into a reliable pipe between two processes. Second, a virtual machine goes further and gives an entire operating system the illusion of its own hardware.</p>
+    <h1>The network stack<br>and virtual <span class="accent">machines</span></h1>
+    <p class="lede">In earlier lectures, we saw how the OS gives a process its own CPU with time slices, its own memory with page tables, and files on top of disk blocks. In this lecture, you will learn two more things that an OS can provide. First, the network stack lets two processes on different computers exchange data reliably and in order, although the Internet can lose and reorder packets. Second, a virtual machine lets an entire operating system run as if it had its own hardware.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">system calls, kernel mode, traps</span><span>(L2, L17), and devices (L17–18).</span>
     </div>
@@ -125,16 +125,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>The network stack</h2>
-    <p class="ch-lede">Web search, peer-to-peer, streaming video, social networks, and mobile apps all send and receive data over the Internet, through one part of the kernel.</p>
+    <p class="ch-lede">Web search, peer-to-peer, streaming video, social networks, and mobile apps all send and receive data over the Internet. They all use the same part of the kernel to do so, which is the network stack.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>Sockets and the kernel</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Every networked application talks to a remote process through the <strong>socket API</strong>, which offers <code>send(message)</code> and <code>receive(message)</code>.</p>
-        <p data-step="1">The socket library makes system calls into the kernel's <strong>network stack</strong>, which is a manager next to the process, memory, file, and device managers.</p>
-        <p data-step="2">The stack drives the <strong>network interface cards</strong> (NICs) on the I/O bus, such as Ethernet, WiFi, and Bluetooth. NICs are devices, and the kernel handles them exactly as in Lectures 17–18.</p>
+        <p>A networked application exchanges messages with a process on another computer, which is called a remote process. It does this through the <strong>socket API</strong>, which offers <code>send(message)</code> and <code>receive(message)</code>.</p>
+        <p data-step="1">The API is implemented by the socket library. The library makes system calls into the kernel's <strong>network stack</strong>, which is a manager next to the process, memory, file, and device managers.</p>
+        <p data-step="2">The network stack uses the <strong>network interface cards</strong> (NICs) on the I/O bus, such as Ethernet, WiFi, and Bluetooth, to send and receive the data. NICs are devices, so the kernel handles them exactly as in Lectures 17–18.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -161,7 +161,7 @@
             </g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.1</span>From <code>send()</code> to the network card.</figcaption>
+        <figcaption><span class="fno">Fig. 0.1</span>The path from <code>send()</code> to the network card.</figcaption>
       </figure>
     </div>
   </div>
@@ -170,9 +170,9 @@
     <h3><span class="sec-no">0.2</span>A stack of protocol layers</h3>
     <div class="two-up">
       <div class="prose">
-        <p>The network stack is organized into <strong>layers of protocols</strong>, and each protocol performs a specific set of duties.</p>
-        <p data-step="1">To <strong>send</strong>, each layer passes the packet down to the layer below. To <strong>receive</strong>, each layer takes the packet from the layer below, processes it, and passes it up.</p>
-        <p data-step="2">The socket API sits between the application and the transport layer. Everything below it is in the kernel (or the NIC).</p>
+        <p>Sending data over a network takes many different steps, so the network stack is organized into <strong>layers of protocols</strong>. Each protocol performs a specific set of duties.</p>
+        <p data-step="1">To <strong>send</strong> a packet, each layer does its work and passes the packet to the layer below. To <strong>receive</strong> a packet, each layer takes it from the layer below, processes it, and passes it up.</p>
+        <p data-step="2">The socket API is between the application and the transport layer. Everything below the API is in the kernel (or the NIC).</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -180,7 +180,7 @@
             <g id="layers-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.2</span>The five layers and some protocols at each.</figcaption>
+        <figcaption><span class="fno">Fig. 0.2</span>The five layers and some protocols of each layer.</figcaption>
       </figure>
     </div>
   </div>
@@ -196,29 +196,29 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Packetization</h2>
-    <p class="ch-lede">Data leaves as a stack of headers wrapped around a payload, and arrives with the headers peeled off in reverse.</p>
+    <p class="ch-lede">When data is sent, each layer adds a header to it. When the data is received, the layers remove these headers in reverse order.</p>
   </div>
 
   <div class="sec" id="s1-1">
     <h3><span class="sec-no">1.1</span>From a buffer to packets</h3>
     <div class="prose">
       <ul>
-        <li>To send, the application calls the socket API's <code>send()</code> with a pointer to a user-space buffer that holds the data.</li>
-        <li data-step="1">A large file is cut into smaller packets, for example, a 1 GB file into 1 KB pieces.</li>
-        <li data-step="2">Each layer N prepends its own header NH<sub>x</sub> to data x and hands the result down. As a result, the packet <strong>grows</strong> as it descends. The header carries the information that the peer layer at the receiver needs to decode the packet.</li>
-        <li data-step="3">On receipt, each layer N strips off its header, and the packet <strong>shrinks</strong> as it moves up.</li>
+        <li>To send data, the application puts it in a user-space buffer and calls the socket API's <code>send()</code> with a pointer to this buffer.</li>
+        <li data-step="1">A large file is divided into smaller packets. For example, a 1 GB file can be divided into 1 KB pieces.</li>
+        <li data-step="2">Each layer N puts its own header NH<sub>x</sub> in front of data x and passes the result down, so the packet <strong>grows</strong> on its way down. The header carries the information that the same layer at the receiver (the peer layer) needs to decode the packet.</li>
+        <li data-step="3">At the receiver, each layer N removes its header and passes the rest up, so the packet <strong>shrinks</strong> on its way up.</li>
       </ul>
     </div>
     <div class="note note-honest read-only">
-      <span class="note-tag">Who cuts</span>
-      <p>In practice, the application usually hands the whole buffer to <code>send()</code>, and TCP does the cutting. It cuts the data into segments that fit one link-layer frame, about 1460 bytes of payload on Ethernet.</p>
+      <span class="note-tag">Who divides the data</span>
+      <p>In practice, the application usually gives the whole buffer to <code>send()</code>, and TCP divides the data. Each piece is called a segment. It has to fit in one link-layer frame, so on Ethernet it has about 1460 bytes of payload.</p>
     </div>
   </div>
 
   <div class="sec" id="s1-2">
-    <h3><span class="sec-no">1.2</span>Down one stack, up the other</h3>
+    <h3><span class="sec-no">1.2</span>Follow one packet through the layers</h3>
     <div class="widget" id="enc-w">
-      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">One HTTP request, wrapped and unwrapped</span><button class="w-reset" type="button" id="enc-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">The headers of one HTTP request</span><button class="w-reset" type="button" id="enc-reset">Reset</button></div>
       <div class="controls">
         <button type="button" class="btn" id="enc-prev">‹ Back</button>
         <button type="button" class="btn primary" id="enc-next">Next ›</button>
@@ -232,20 +232,20 @@
       </div>
       <div class="readout" id="enc-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Header sizes are the usual minimums, namely TCP 20 bytes, IPv4 20, and Ethernet 14 plus a 4-byte trailer.</p>
+    <p class="small muted prose read-only">The header sizes are the usual minimums, which are 20 bytes for TCP, 20 for IPv4, and 14 plus a 4-byte trailer for Ethernet.</p>
   </div>
 
   <div class="sec" id="q1">
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Chapter 1</span></div>
       <div class="quiz-body">
-        <div class="q-text">A packet arrives at the receiver's transport layer. What has already happened to it, and what does the transport layer do?</div>
+        <div class="q-text">A packet arrives at the receiver's transport layer. What has already happened to it at the receiver, and what does the transport layer do?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Headers are added on the way down, at the sender. The receiver only removes them.">The network layer added an IP header, and transport adds its own.</button>
-          <button type="button" class="q-opt" data-ok>The link and network layers have stripped their headers. Transport reads and strips the TCP header and passes the rest up.</button>
-          <button type="button" class="q-opt" data-why="If nothing were stripped, every layer would have to understand every other layer's header. Each layer handles only its own.">Nothing has been removed. The application strips all headers at once.</button>
+          <button type="button" class="q-opt" data-why="Headers are added at the sender, when the packet goes down. The receiver only removes them.">The network layer added an IP header, and transport adds its own.</button>
+          <button type="button" class="q-opt" data-ok>The link and network layers have removed their headers. The transport layer reads and removes the TCP header and passes the rest up.</button>
+          <button type="button" class="q-opt" data-why="If no header were removed, every layer would have to understand the headers of all other layers. Each layer handles only its own header.">Nothing has been removed. The application strips all headers at once.</button>
         </div>
-        <div class="q-fb ok">Right. Each layer on the way up removes exactly the header that its peer added on the way down.</div>
+        <div class="q-fb ok">Right. On the way up, each layer removes exactly the header that the same layer added at the sender.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -262,13 +262,13 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>Layer by layer</h2>
-    <p class="ch-lede">This chapter covers what each layer is responsible for, from the application down to the voltages on a wire.</p>
+    <p class="ch-lede">This chapter explains what each layer is responsible for. We start with the application and go down to the voltages on a wire.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Application layer (5)</h3>
     <div class="prose">
-      <p>Ignore the lower layers for a moment. The layer-5 sender exchanges application-specific information with its <strong>peer</strong> layer 5 at the receiver. For example, a web (HTTP) client sends a <code>GET</code> request for a page, and layer 5 of the remote web server answers with the page.</p>
+      <p>Each layer can be understood without the details of the layers below it, so we ignore them for now. The layer-5 sender exchanges application-specific information with layer 5 at the receiver, which is its <strong>peer</strong>. For example, a web (HTTP) client sends a <code>GET</code> request for a page, and layer 5 of the remote web server answers with the page.</p>
     </div>
   </div>
 
@@ -276,25 +276,25 @@
     <h3><span class="sec-no">2.2</span>Transport layer (4), TCP</h3>
     <div class="prose">
       <ul>
-        <li>The Internet can <strong>lose</strong> the application's message. The job of the transport layer is end-to-end error recovery, if the application wants it. In other words, the transport layer must <strong>retransmit lost packets</strong>. This is TCP, the Transmission Control Protocol.</li>
-        <li data-step="1">The sender knows that a packet arrived because the receiver sends an <strong>acknowledgment (ACK)</strong>. To decide when to retransmit, the sender sets a <strong>timer</strong>. If the timer expires before the ACK arrives, the sender retransmits.</li>
-        <li data-step="2">Further, TCP guarantees <strong>in-order delivery</strong>. The web and email need both properties, because a page with holes, or with its text reordered, is unreadable.</li>
-        <li data-step="3">As such, an application can treat a TCP connection as a <strong>pipe</strong>. Everything put in comes out at the other end, in the same order.</li>
+        <li>The Internet can <strong>lose</strong> the application's message. If the application wants reliable delivery, the transport layer has to recover from this error end to end, which means that it must <strong>retransmit lost packets</strong>. The protocol that does this is TCP, the Transmission Control Protocol.</li>
+        <li data-step="1">When a packet arrives, the receiver sends an <strong>acknowledgment (ACK)</strong>, so the sender knows that the packet arrived. The sender also sets a <strong>timer</strong> when it sends a packet. If the timer expires before the ACK arrives, the sender assumes that the packet is lost and retransmits it.</li>
+        <li data-step="2">TCP also guarantees <strong>in-order delivery</strong>. The web and email need both properties, because you cannot read a page if parts of the text are missing or in the wrong order.</li>
+        <li data-step="3">With these two properties, an application can use a TCP connection as a <strong>pipe</strong>. Everything that one process puts in comes out at the other end in the same order.</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s2-3">
-    <h3><span class="sec-no">2.3</span>When reliability is too slow, use UDP</h3>
+    <h3><span class="sec-no">2.3</span>UDP for real-time applications</h3>
     <div class="prose">
       <ul>
-        <li>Reliability costs delay, because every retransmission waits for a timer.</li>
-        <li data-step="1">Interactive real-time applications, such as video conferencing, cannot wait. A packet must arrive within about 30 ms, or it is useless.</li>
-        <li data-step="2">Voice-over-IP apps such as Skype and FaceTime can tolerate loss. The audio drops out briefly, which is acceptable. Therefore, they are built on the unreliable <strong>UDP</strong> (User Datagram Protocol) at layer 4 instead of TCP.</li>
+        <li>Reliability causes delay, because the sender waits for a timer before every retransmission.</li>
+        <li data-step="1">Interactive real-time applications, such as video conferencing, cannot wait that long. A packet must arrive within about 30 ms, or it is useless.</li>
+        <li data-step="2">Voice-over-IP apps such as Skype and FaceTime can accept some loss, because a lost packet only makes the audio drop out briefly. Therefore, they do not use TCP at layer 4. They use <strong>UDP</strong> (User Datagram Protocol), which is unreliable but does not wait for lost packets.</li>
       </ul>
     </div>
     <div class="widget" id="tu-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Six packets over a lossy network</span><button class="w-reset" type="button" id="tu-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Send six packets over a network that loses some</span><button class="w-reset" type="button" id="tu-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Protocol"><button type="button" data-p="tcp">TCP</button><button type="button" data-p="udp">UDP</button></span>
         <span class="ctl-label">click to drop</span>
@@ -306,17 +306,17 @@
       </div>
       <div class="readout" id="tu-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The model sends one packet per time unit, with a one-way delay of 2 and a retransmission timer of 5. In this model, retransmissions are not lost.</p>
+    <p class="small muted prose read-only">In this model, the sender sends one packet per time unit. A packet takes 2 time units to arrive, and the retransmission timer is 5. Retransmissions are not lost.</p>
   </div>
 
   <div class="sec" id="s2-4">
     <h3><span class="sec-no">2.4</span>Network layer (3), routing</h3>
     <div class="prose">
-      <p>The Internet consists of many <strong>routers</strong> connected into a graph. The Internet Protocol (IP) must route each packet to its destination, and there are many possible routes. The network layer looks for the <strong>shortest path</strong>, for example with Dijkstra's algorithm. "Shortest" may mean fewest hops, shortest distance, lowest delay, or lowest cost.</p>
-      <p data-step="1">Every router implements the network layer. IP routing can <strong>lose</strong> packets, because any router or link may fail, and congested router buffers overflow. This is acceptable, as long as TCP retransmits them.</p>
+      <p>The Internet consists of many <strong>routers</strong> that are connected into a graph. The Internet Protocol (IP) must route each packet through this graph to its destination. There are many possible routes, so the network layer looks for the <strong>shortest path</strong>, for example with Dijkstra's algorithm. "Shortest" may mean fewest hops, shortest distance, lowest delay, or lowest cost.</p>
+      <p data-step="1">Every router implements the network layer. IP routing can <strong>lose</strong> packets, because any router or link may fail, and the buffers of a congested router overflow. This is acceptable as long as TCP retransmits the lost packets.</p>
     </div>
     <div class="widget" id="rt-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Route a packet, and click a link to cut it</span><button class="w-reset" type="button" id="rt-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Find the route, and click a link to cut it</span><button class="w-reset" type="button" id="rt-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Metric"><button type="button" data-met="hops">fewest hops</button><button type="button" data-met="delay">lowest delay</button></span>
       </div>
@@ -331,8 +331,8 @@
     <h3><span class="sec-no">2.5</span>Data link (2) and physical (1)</h3>
     <div class="two-up" style="align-items:start">
       <div class="prose">
-        <p><strong>Data link layer.</strong> Every link between two neighboring nodes (routers or endpoints) must carry packets. This layer defines where a packet begins and ends (<strong>framing</strong>). Further, packets can be lost on a link, so this layer may also retransmit locally. Examples are Ethernet, WiFi, and Bluetooth.</p>
-        <p data-step="1"><strong>Physical layer.</strong> This layer defines how 1s and 0s actually travel along each link. For example, a 1 might be +5 volts and a 0 might be 0 volts. Alternatively, 1s and 0s might be different frequencies.</p>
+        <p><strong>Data link layer.</strong> A link connects two neighboring nodes (routers or endpoints). This layer carries packets over one link, and defines where a packet begins and ends, which is called <strong>framing</strong>. Packets can be lost on a link, so this layer may also retransmit them locally. Examples are Ethernet, WiFi, and Bluetooth.</p>
+        <p data-step="1"><strong>Physical layer.</strong> This layer defines how 1s and 0s travel along each link. For example, a 1 might be +5 volts and a 0 might be 0 volts. The 1s and 0s might also be two different frequencies.</p>
       </div>
       <figure class="fig" data-step="1">
         <div class="fig-frame">
@@ -353,7 +353,7 @@
           <g id="ex-g"></g>
         </svg>
       </div>
-      <figcaption><span class="fno">Fig. 2.2</span>Routers run only layers 1–3, and each link can use a different data-link and physical layer, such as WiFi, then optical fiber, then Ethernet. Only the two endpoints run TCP and HTTP.</figcaption>
+      <figcaption><span class="fno">Fig. 2.2</span>Routers run only layers 1–3. Each link can use a different data-link and physical layer, which here are WiFi, then optical fiber, then Ethernet. Only the two endpoints run TCP and HTTP.</figcaption>
     </figure>
   </div>
 
@@ -361,13 +361,13 @@
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Which protocol?</span></div>
       <div class="quiz-body">
-        <div class="q-text">A video call loses one packet of audio. Why do most video-call apps use UDP rather than TCP?</div>
+        <div class="q-text">A video call loses one packet of audio. Why do most video-call apps use UDP and not TCP?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="UDP adds no reliability at all. The lost packet stays lost.">UDP retransmits faster than TCP.</button>
-          <button type="button" class="q-opt" data-ok>A retransmitted packet would arrive too late to be played, and TCP's in-order delivery would hold up every packet behind it.</button>
-          <button type="button" class="q-opt" data-why="Both run over IP. Routing is the network layer's job, not the transport layer's.">UDP packets take shorter routes.</button>
+          <button type="button" class="q-opt" data-why="UDP has no retransmission. The lost packet stays lost.">UDP retransmits faster than TCP.</button>
+          <button type="button" class="q-opt" data-ok>A retransmitted packet would arrive too late to be played, and TCP's in-order delivery would delay every packet behind it.</button>
+          <button type="button" class="q-opt" data-why="Both run over IP. The route is chosen by the network layer, not by the transport layer.">UDP packets take shorter routes.</button>
         </div>
-        <div class="q-fb ok">Right. A brief dropout is better than a frozen call. To see this, try dropping p3 under both protocols in §2.3.</div>
+        <div class="q-fb ok">Right. It is better to lose a short piece of audio than to stop the call. To see the difference, drop p3 under both protocols in §2.3.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -384,20 +384,20 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>A recap of what the OS provides, and how it protects itself</h2>
-    <p class="ch-lede">A virtual machine is built from exactly these pieces. Therefore, we start by laying them out again.</p>
+    <p class="ch-lede">Virtual machines use the mechanisms that the OS uses to protect itself. Therefore, we review these mechanisms first.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>What does an operating system provide?</h3>
     <div class="two-up">
       <div class="prose">
-        <p>An OS is a layer of software between <em>many</em> applications and <em>diverse</em> hardware. It does the three things below.</p>
+        <p>An OS is a layer of software between <em>many</em> applications and <em>diverse</em> hardware. It does three things.</p>
         <ol>
-          <li>It provides a <strong>hardware abstraction</strong>, so that an application that saves a file need not know how the disk operates.</li>
-          <li data-step="1">It <strong>arbitrates access</strong> to resources among applications, and lets them share (one printer, many apps).</li>
-          <li data-step="2">It provides <strong>protection</strong>. It isolates apps from each other, protects the OS from apps, and limits how much of a resource any one app consumes.</li>
+          <li>It provides a <strong>hardware abstraction</strong>, so that an application can save a file without knowing how the disk operates.</li>
+          <li data-step="1">It <strong>arbitrates access</strong> to resources among applications and lets them share the resources. For example, many apps can use one printer.</li>
+          <li data-step="2">It provides <strong>protection</strong>. It isolates apps from each other, protects the OS from apps, and limits how much of a resource one app can use.</li>
         </ol>
-        <p data-step="2">A <strong>task</strong> (application, job, process) is the unit of work. It consists of its code and data in memory, plus the OS's data about it, namely the task descriptors.</p>
+        <p data-step="2">A <strong>task</strong> (application, job, process) is the unit of work. It consists of its code and data in memory, and of the data that the OS keeps about it, which are the task descriptors.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -418,14 +418,14 @@
     <h3><span class="sec-no">3.2</span>Privileged instructions and the mode bit</h3>
     <div class="two-up" style="align-items:start">
       <div class="prose">
-        <p>Protection means stopping apps from writing privileged memory (another app's, or the kernel's) and from running the privileged operations below.</p>
+        <p>To provide protection, the system must stop apps from writing privileged memory, which belongs to another app or to the kernel. It must also stop them from running the privileged operations below.</p>
         <ul class="small">
           <li>memory address mapping, invalidating TLB entries, flushing caches,</li>
           <li>loading system registers, changing the processor mode from kernel to user,</li>
           <li>changing processor voltage and frequency, halting or resetting the CPU,</li>
           <li>and performing I/O.</li>
         </ul>
-        <p data-step="1">However, a task still needs to reach OS functionality. Therefore, the CPU needs to know whether an instruction is allowed right now, and how to switch from the task's code to the OS's code. The hardware helper for this is the <strong>mode bit</strong>.</p>
+        <p data-step="1">However, a task sometimes needs the OS to do one of these operations for it. The CPU therefore has to know whether an instruction is allowed right now, and it needs a way to switch from the task's code to the OS's code. The hardware uses the <strong>mode bit</strong> for this.</p>
       </div>
       <div class="table-wrap" data-step="1" style="margin:0">
         <table class="glossary" style="font-size:14px">
@@ -445,8 +445,8 @@
     <h3><span class="sec-no">3.3</span>Rings of privilege</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Intel x86 CPUs support <strong>four rings</strong> of privilege, 0 (most) to 3 (least). In the common configuration, the OS kernel (Linux, Windows) runs in ring 0, applications run in ring 3, and rings 1–2 are unused.</p>
-        <p data-step="1">One possible configuration for virtual machines puts the <strong>hypervisor</strong> in ring 0, the guest OS in ring 1 or 2, and applications in ring 3.</p>
+        <p>Intel x86 CPUs have more than two modes. They support <strong>four rings</strong> of privilege, from 0 (most) to 3 (least). In the common configuration, the OS kernel (Linux, Windows) runs in ring 0, applications run in ring 3, and rings 1–2 are unused.</p>
+        <p data-step="1">The other rings are useful for virtual machines. One possible configuration puts the <strong>hypervisor</strong>, which is the software that runs the virtual machines, in ring 0. The guest OS is in ring 1 or 2, and applications are in ring 3.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -470,16 +470,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Virtual machines</h2>
-    <p class="ch-lede">A virtual machine extends the process abstraction one step further. It gives an entire operating system the illusion of its own machine.</p>
+    <p class="ch-lede">A process runs as if it had its own CPU and memory. A virtual machine extends this idea, so that an entire operating system runs as if it had its own machine.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>What is a virtual machine?</h3>
     <div class="prose">
       <ul>
-        <li>A virtual machine is a simulated computer that runs inside a real one. The virtual computer can run a different operating system from the host.</li>
-        <li data-step="1">Every request for real hardware is routed to the appropriate host hardware. As such, the virtual OS and its applications do not know that they are virtual, like a person living in the Matrix.</li>
-        <li data-step="2"><strong>"Virtual X."</strong> A process already has the illusion of its own memory (virtual memory) and its own CPU (time slicing). A virtual machine adds the illusion of its own hardware. In other words, it extends the idea from one process to an entire OS with its own memory, CPU, and I/O devices.</li>
+        <li>A virtual machine is a simulated computer that runs inside a real one. The real computer is called the host. The virtual computer can run a different operating system from the host.</li>
+        <li data-step="1">When the virtual OS requests hardware, the request goes to the appropriate host hardware. The virtual OS and its applications do not know that they are virtual, like a person living in the Matrix.</li>
+        <li data-step="2"><strong>"Virtual X."</strong> A process already has the illusion of its own memory (virtual memory) and its own CPU (time slicing). A virtual machine gives this illusion to an entire OS, which has its own memory, CPU, and I/O devices.</li>
       </ul>
     </div>
   </div>
@@ -488,8 +488,8 @@
     <h3><span class="sec-no">4.2</span>The hypervisor</h3>
     <div class="two-up">
       <div class="prose">
-        <p>A <strong>Type 1 hypervisor</strong> sits just above the hardware and provides a virtualization layer for guest operating systems. Each guest OS believes that it is running on real hardware.</p>
-        <p data-step="1">Each guest keeps providing abstraction, arbitration, and protection for its own applications. The hypervisor does the same for the guests.</p>
+        <p>The <strong>Type 1 hypervisor</strong> is software that runs directly on the hardware. It provides a virtualization layer on which several guest operating systems can run, and each guest OS believes that it is running on real hardware.</p>
+        <p data-step="1">Each guest OS still provides abstraction, arbitration, and protection for its own applications. The hypervisor provides the same three things for the guests.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -497,12 +497,12 @@
             <g id="vmstack-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 4.1</span>Traditional OS vs. a Type 1 hypervisor with two VMs.</figcaption>
+        <figcaption><span class="fno">Fig. 4.1</span>A traditional OS, and a Type 1 hypervisor with two VMs.</figcaption>
       </figure>
     </div>
     <div class="note note-honest read-only">
-      <span class="note-tag">Type 2, too</span>
-      <p>In contrast, a <strong>Type 2</strong> (hosted) hypervisor, such as VirtualBox or VMware Workstation, runs as an application on an ordinary host OS instead of directly on the hardware. Linux's KVM lies somewhere in between, because it is a kernel module that turns Linux itself into a hypervisor. The QEMU VM that you use in the labs runs on top of one of these.</p>
+      <span class="note-tag">Type 2 hypervisors</span>
+      <p>A <strong>Type 2</strong> (hosted) hypervisor, such as VirtualBox or VMware Workstation, does not run directly on the hardware. It runs as an application on an ordinary host OS. Linux's KVM is between the two types, because it is a kernel module that turns Linux itself into a hypervisor. The QEMU VM that you use in the labs uses KVM if your laptop has it. If not, QEMU simulates the CPU in software.</p>
     </div>
   </div>
 
@@ -510,10 +510,10 @@
     <h3><span class="sec-no">4.3</span>How it works, trap-and-emulate</h3>
     <div class="prose">
       <ul>
-        <li>The goal is to run a VM at close to native speed. However, emulating or interpreting every instruction in software is far too slow.</li>
-        <li data-step="1">The solution is to let the guest OS run normally, <strong>directly on the CPU</strong>, but not in kernel mode. Any privileged instruction that it executes then traps to the hypervisor, which runs in kernel mode.</li>
-        <li data-step="2">The hypervisor emulates only those instructions and then passes control back to the guest. This return is a <strong>VM entry</strong>, and the trap into the hypervisor is a <strong>VM exit</strong>.</li>
-        <li data-step="3">Ordinary instructions run at full speed, and only privileged ones pay for a trap. This is <strong>trap-and-emulate</strong>.</li>
+        <li>A VM should run at close to native speed. If the hypervisor emulates or interprets every instruction in software, the VM is far too slow.</li>
+        <li data-step="1">Therefore, the hypervisor lets the guest OS run <strong>directly on the CPU</strong>, but not in kernel mode. When the guest OS executes a privileged instruction, the CPU traps to the hypervisor, which runs in kernel mode.</li>
+        <li data-step="2">The hypervisor emulates only this instruction and then returns control to the guest. The return to the guest is called a <strong>VM entry</strong>, and the trap into the hypervisor is called a <strong>VM exit</strong>.</li>
+        <li data-step="3">Ordinary instructions run at full speed, because only privileged instructions cause a trap. This method is called <strong>trap-and-emulate</strong>.</li>
       </ul>
     </div>
   </div>
@@ -537,7 +537,7 @@
     </div>
     <div class="note note-honest read-only">
       <span class="note-tag">Why classic x86 needed help</span>
-      <p>Trap-and-emulate requires every sensitive instruction to trap when it runs outside kernel mode (Popek and Goldberg, 1974). However, classic x86 broke this rule. For example, <code>POPF</code> in ring 1 silently ignores changes to the interrupt flag instead of trapping. VMware worked around the problem with binary translation, and Xen worked around it by modifying the guest kernel (paravirtualization). Since 2005–06, Intel VT-x and AMD-V add a "guest mode", in which the guest kernel runs in its own ring 0 and every sensitive instruction can be made to exit.</p>
+      <p>Trap-and-emulate works only if every sensitive instruction traps when it runs outside kernel mode (Popek and Goldberg, 1974). Classic x86 did not satisfy this rule. For example, when <code>POPF</code> runs in ring 1, it does not trap, and the CPU silently ignores the change to the interrupt flag. VMware solved this problem with binary translation, and Xen solved it by modifying the guest kernel (paravirtualization). Since 2005–06, Intel VT-x and AMD-V add a "guest mode". In this mode, the guest kernel runs in its own ring 0, and every sensitive instruction can be made to exit.</p>
     </div>
   </div>
 
@@ -547,11 +547,11 @@
       <div class="quiz-body">
         <div class="q-text">Under trap-and-emulate, which of these guest-kernel instructions causes a VM exit?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Arithmetic is not privileged, so it runs directly on the CPU at full speed.">add rax, rbx</button>
-          <button type="button" class="q-opt" data-why="An ordinary load from the guest's own memory runs directly, translated by the page tables the hypervisor set up.">mov rax, [rbp-8]</button>
+          <button type="button" class="q-opt" data-why="Arithmetic is not privileged, so this instruction runs directly on the CPU at full speed.">add rax, rbx</button>
+          <button type="button" class="q-opt" data-why="This is an ordinary load from the guest's own memory. It runs directly, and the address is translated by the page tables that the hypervisor set up.">mov rax, [rbp-8]</button>
           <button type="button" class="q-opt" data-ok>mov cr3, rax (load a new page-table base)</button>
         </div>
-        <div class="q-fb ok">Right. Changing the page-table base is privileged. Therefore, the hypervisor must intervene, so that the guest cannot map memory that is not its own.</div>
+        <div class="q-fb ok">Right. It is privileged to change the page-table base. The hypervisor has to check it, so that the guest cannot map memory that does not belong to it.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -560,9 +560,9 @@
   <div class="sec" id="s4-5">
     <h3><span class="sec-no">4.5</span>Why virtual machines?</h3>
     <div class="opts3">
-      <div><span class="tag">Many OSes, one host</span>Run several operating systems simultaneously on the same machine.</div>
-      <div data-step="1"><span class="tag">Fault isolation</span>If one guest OS crashes, the others keep running. This isolation is also useful for debugging a new OS.</div>
-      <div data-step="2"><span class="tag">Easier deployment</span>Ship an app inside a VM image customized for it, instead of worrying about compatibility with the target OS. This is useful for cloud servers.</div>
+      <div><span class="tag">Many OSes, one host</span>You can run several operating systems at the same time on one machine.</div>
+      <div data-step="1"><span class="tag">Fault isolation</span>If one guest OS crashes, the others keep running. This is also useful when you debug a new OS.</div>
+      <div data-step="2"><span class="tag">Easier deployment</span>You can deliver an app inside a VM image that is customized for it, so you do not have to worry about compatibility with the target OS. This is useful for cloud servers.</div>
     </div>
   </div>
 
@@ -570,11 +570,11 @@
     <h3><span class="sec-no">4.6</span>Cloud computing</h3>
     <div class="prose">
       <ul>
-        <li>Provisioning and deploying VM instances in the cloud is very easy. Amazon's Elastic Compute Cloud (EC2) was built on Xen virtualization.</li>
-        <li data-step="1">There are different types of instances (standard, high-memory, high-CPU), and users create and reboot their own VMs.</li>
-        <li data-step="2">To store data persistently, EC2 is supplemented with another cloud service, such as Amazon's Simple Storage Service (S3).</li>
+        <li>In the cloud, it is very easy to create and deploy VM instances. Amazon's Elastic Compute Cloud (EC2) is an example, and it was built on Xen virtualization.</li>
+        <li data-step="1">There are different types of instances (standard, high-memory, high-CPU). Users create and reboot their own VMs.</li>
+        <li data-step="2">To store data persistently, users combine EC2 with another cloud service, such as Amazon's Simple Storage Service (S3).</li>
       </ul>
-      <p class="small muted" data-step="2">Since 2017, new EC2 instance types run on AWS Nitro, which is a KVM-based hypervisor that offloads its virtualization work to dedicated cards.</p>
+      <p class="small muted" data-step="2">Since 2017, new EC2 instance types run on AWS Nitro. Nitro is a KVM-based hypervisor that moves its virtualization work to dedicated cards.</p>
     </div>
   </div>
 
@@ -582,10 +582,10 @@
     <h3><span class="sec-no">4.7</span>Process VMs and the Java Virtual Machine</h3>
     <div class="two-up">
       <div class="prose">
-        <p><strong>Process VMs</strong> differ from system VMs. Their goal is not to run several OSes on one host, but rather to provide <strong>portable execution</strong> of one application across different hosts.</p>
-        <p data-step="1">Java programs are compiled to <strong>byte code</strong> that runs on any Java VM. The JVM acts as an <strong>interpreter</strong>. It turns each byte-code instruction into a local action on the host OS.</p>
-        <p data-step="2"><strong>Just-in-time (JIT) compilation</strong> speeds this up. Specifically, byte code is compiled at run time into native machine code that runs directly on the hardware.</p>
-        <p data-step="3">Note that a JVM virtualizes an <em>abstract</em> machine, namely a software specification, and not real hardware as system VMs do.</p>
+        <p>The VMs so far are system VMs, which run several OSes on one host. <strong>Process VMs</strong> have a different goal, which is the <strong>portable execution</strong> of one application on different hosts.</p>
+        <p data-step="1">For example, Java programs are compiled to <strong>byte code</strong>, which runs on any Java VM. The JVM is an <strong>interpreter</strong>, which means that it reads each byte-code instruction and performs it as a local action on the host OS.</p>
+        <p data-step="2">Interpretation is slow. <strong>Just-in-time (JIT) compilation</strong> makes it faster, because the JVM compiles byte code at run time into native machine code, which runs directly on the hardware.</p>
+        <p data-step="3">A system VM virtualizes real hardware. A JVM virtualizes an <em>abstract</em> machine, which is defined only by a software specification.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -593,7 +593,7 @@
             <g id="jvm-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 4.2</span>Compile time and run time.</figcaption>
+        <figcaption><span class="fno">Fig. 4.2</span>A Java program at compile time and at run time.</figcaption>
       </figure>
     </div>
   </div>
@@ -605,10 +605,10 @@
         <div class="q-text">What does the JVM virtualize that a system VM such as a Xen guest does not, and vice versa?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>The JVM virtualizes an abstract machine defined by a specification, for one application. A system VM virtualizes real hardware for a whole OS.</button>
-          <button type="button" class="q-opt" data-why="Both can use real CPUs directly. The JVM does so through its JIT.">The JVM always interprets, and a system VM always runs natively.</button>
-          <button type="button" class="q-opt" data-why="A JVM runs inside an ordinary process on a normal OS. It neither needs nor has a hypervisor.">Both need a hypervisor below them.</button>
+          <button type="button" class="q-opt" data-why="Both can use the real CPU directly. The JVM does this through its JIT.">The JVM always interprets, and a system VM always runs natively.</button>
+          <button type="button" class="q-opt" data-why="A JVM runs inside an ordinary process on a normal OS. It does not need a hypervisor.">Both need a hypervisor below them.</button>
         </div>
-        <div class="q-fb ok">Right. The same word, "virtual machine", names two different targets.</div>
+        <div class="q-fb ok">Right. Both are called a "virtual machine", but they virtualize different things.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -631,17 +631,17 @@
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>Applications reach the network through sockets. The kernel's stack has five layers. Each layer adds its header on the way down and strips it on the way up.</li>
-        <li>TCP turns a lossy network into a reliable, ordered pipe with ACKs, timers, and retransmission. In contrast, UDP skips these mechanisms for applications that value timeliness over completeness.</li>
-        <li>IP routes packets over a graph of routers along shortest paths, and may lose them. The data link and physical layers move frames and bits across single links.</li>
-        <li>The mode bit and privilege rings let the kernel keep privileged instructions for itself.</li>
-        <li>A hypervisor runs guest OSes directly on the CPU and traps their privileged instructions (trap-and-emulate). As a result, most code runs at full speed. Hardware support made this work on x86.</li>
-        <li>Process VMs such as the JVM virtualize an abstract machine for portability, and they use JIT compilation to regain speed.</li>
+        <li>Applications use the network through sockets. The network stack has five layers. Each layer adds its header when a packet is sent and removes it when the packet is received.</li>
+        <li>TCP uses ACKs, timers, and retransmission to provide a reliable, ordered pipe over a network that loses packets. UDP does not have these mechanisms. It is for applications that need data on time more than they need all of it.</li>
+        <li>IP routes packets along shortest paths through a graph of routers, and it may lose them. The data link layer moves frames over a single link, and the physical layer moves the bits.</li>
+        <li>With the mode bit and privilege rings, only the kernel can run privileged instructions.</li>
+        <li>A hypervisor runs guest OSes directly on the CPU, and it traps and emulates only their privileged instructions (trap-and-emulate). Most code therefore runs at full speed. On x86, hardware support made this work.</li>
+        <li>Process VMs such as the JVM virtualize an abstract machine, so that programs are portable. They use JIT compilation to run faster.</li>
       </ul>
     </div>
     <div class="note note-lab" data-step="1">
       <span class="note-tag">In the lab</span>
-      <p>Every Basecamp lab ran inside a QEMU virtual machine, namely a guest Linux kernel that believed the CPU, disk, and serial port were its own. The <code>make check</code> harness talks to it over a virtual serial device, emulated exactly as in §4.4.</p>
+      <p>Every Basecamp lab ran inside a QEMU virtual machine. Its guest Linux kernel believed that the CPU, disk, and serial port were its own. <code>make check</code> talks to this VM over a virtual serial device, which is emulated exactly as in §4.4.</p>
     </div>
   </div>
 
@@ -651,11 +651,11 @@
       <tbody>
         <tr><td>socket</td><td>The API that a process uses to send to and receive from a remote process.</td></tr>
         <tr><td>NIC</td><td>Network interface card, the device that puts frames on a link.</td></tr>
-        <tr><td>header</td><td>What a layer prepends so that its peer at the receiver can process the packet.</td></tr>
-        <tr><td>TCP / UDP</td><td>Reliable, in-order byte stream / unreliable individual datagrams.</td></tr>
+        <tr><td>header</td><td>What a layer puts in front of the data, so that the same layer at the receiver can process the packet.</td></tr>
+        <tr><td>TCP / UDP</td><td>A protocol for a reliable, in-order byte stream / a protocol for unreliable individual datagrams.</td></tr>
         <tr><td>ACK</td><td>Acknowledgment from the receiver that a packet arrived.</td></tr>
         <tr><td>IP, router</td><td>The network-layer protocol / a node that forwards IP packets toward their destination.</td></tr>
-        <tr><td>framing</td><td>Marking where a packet begins and ends on a link.</td></tr>
+        <tr><td>framing</td><td>Defining where a packet begins and ends on a link.</td></tr>
         <tr><td>mode bit, ring</td><td>Hardware state that says whether privileged instructions are allowed.</td></tr>
         <tr><td>hypervisor (VMM)</td><td>Software that runs virtual machines and controls their access to hardware.</td></tr>
         <tr><td>VM exit / entry</td><td>A trap from the guest into the hypervisor / the return to the guest.</td></tr>
@@ -759,17 +759,17 @@
       's5', 's4', 's3', 's2', 's1', 'wire', 'r1', 'r2', 'r3', 'r4', 'r5',
     ];
     const TXT = [
-      'The browser calls <code>send()</code>. Layer 5 prepends its header (HTTP request headers) to the data.',
-      'TCP prepends its header, which holds source and destination <b>ports</b> (which process), a <b>sequence number</b> (for ordering and retransmission), and a checksum.',
-      'IP prepends its header, which holds source and destination <b>IP addresses</b>, used by every router on the way.',
-      'Ethernet prepends source and destination <b>MAC addresses</b> of this one link, and appends a checksum trailer. This is the frame.',
+      'The browser calls <code>send()</code>. Layer 5 puts its header (HTTP request headers) in front of the data.',
+      'TCP adds its header. It holds the source and destination <b>ports</b>, which identify the processes, a <b>sequence number</b> for ordering and retransmission, and a checksum.',
+      'IP adds its header. It holds the source and destination <b>IP addresses</b>, which every router on the way uses.',
+      'Ethernet adds a header with the source and destination <b>MAC addresses</b> of this one link, and a checksum trailer at the end. The result is called a frame.',
       'The physical layer sends the frame as bits.',
-      'On the wire, routers in between look only at layers 1–3 (§2.6).',
-      'The receiver\'s physical layer turns signals back into a frame.',
-      'Ethernet checks and strips its header and trailer, because this frame was for our MAC address.',
-      'IP strips its header, because the packet is for our IP address.',
-      'TCP strips its header, uses the port to find the server\'s socket, and puts the data in order in the socket buffer.',
-      'The server\'s <code>receive()</code> returns, and layer 5 strips the HTTP headers and reads <code>GET /index.html</code>.',
+      'The packet is now on its way. The routers between the two computers look only at layers 1–3 (§2.6).',
+      'The receiver\'s physical layer turns the signals back into a frame.',
+      'The frame has the MAC address of this receiver, so Ethernet accepts it, checks it, and removes the header and the trailer.',
+      'The packet has the IP address of this receiver, so IP accepts it and removes the IP header.',
+      'TCP removes its header. It uses the port to find the server\'s socket, and puts the data in order in the socket buffer.',
+      'The server\'s <code>receive()</code> returns. Layer 5 removes the HTTP headers and reads <code>GET /index.html</code>.',
     ];
     let i = 0;
     function pkt(level, full) {
@@ -861,8 +861,8 @@
       const held = proto === 'tcp' ? P.filter((p, k) => !p.lost && p.del > p.arr).map((p) => 'p' + (P.indexOf(p) + 1)) : [];
       $('#tu-deliv').innerHTML = `delivered to the app → ${got}<br>app sees ${order.map((x) => 'p' + (x.k + 1)).join(' ')}${proto === 'udp' && drop.some(Boolean) ? ' <span class="gap">(gap)</span>' : ''}`;
       $('#tu-out').innerHTML = proto === 'tcp'
-        ? (drop.some(Boolean) ? `Every packet arrives, in order, but the last one only at t=${lastT}. ${held.length ? held.join(', ') + ' arrived on time but waited in the buffer for the retransmission, because in-order delivery holds them back.' : ''}` : 'Nothing is lost, so TCP costs only the ACKs.')
-        : (drop.some(Boolean) ? 'Lost packets stay lost, but everything that arrives is delivered immediately. For a call, this means a brief dropout instead of a freeze.' : 'Nothing is lost, so UDP delivers everything on time.');
+        ? (drop.some(Boolean) ? `Every packet is delivered in order, but the last one is delivered only at t=${lastT}. ${held.length ? held.join(', ') + ' arrived on time, but TCP delivers in order, so it kept them in the buffer until the retransmission arrived.' : ''}` : 'No packet is lost, so the only extra cost of TCP is the ACKs.')
+        : (drop.some(Boolean) ? 'Lost packets stay lost, but every packet that arrives is delivered immediately. In a call, the sound drops out briefly, but the call does not stop.' : 'No packet is lost, so UDP delivers every packet on time.');
     }
     const ctl = Academy.register('s2-3', { steps: 1, readStep: 0, show: (k) => { proto = k ? 'udp' : 'tcp'; render(); } });
     $$('#tu-w [data-p]').forEach((b) => b.addEventListener('click', () => ctl.go(b.dataset.p === 'udp' ? 1 : 0)));
@@ -919,8 +919,8 @@
         svg.appendChild(el('text', { x, y: y + 5, 'text-anchor': 'middle', class: 'mono', style: 'font-size:12px;pointer-events:none' }, end ? (n === 'S' ? 'source' : 'dest') : n));
       });
       $('#rt-out').innerHTML = r
-        ? `The path is <b class="mono">${r.path.join(' → ')}</b>, ${met === 'hops' ? (r.path.length - 1) + ' hops' : r.cost + ' ms total delay'}. ${cut.size ? 'Routers route around the cut links.' : 'Click a link to cut it and watch the route change.'}`
-        : '<span class="bad">No route. The destination is unreachable.</span> Every packet sent now is lost, and TCP will keep retransmitting until a link comes back or it gives up.';
+        ? `The path is <b class="mono">${r.path.join(' → ')}</b>, ${met === 'hops' ? (r.path.length - 1) + ' hops' : r.cost + ' ms total delay'}. ${cut.size ? 'The routers use a path without the cut links.' : 'Click a link to cut it, and see how the route changes.'}`
+        : '<span class="bad">There is no route to the destination.</span> Every packet sent now is lost. TCP keeps retransmitting until a link works again or until it gives up.';
     }
     $$('#rt-w [data-met]').forEach((b) => b.addEventListener('click', () => { met = b.dataset.met; render(); }));
     svg.addEventListener('click', (e) => { const p = e.target.closest('[data-e]'); if (p) { const i = +p.dataset.e; cut.has(i) ? cut.delete(i) : cut.add(i); render(); } });
@@ -1030,7 +1030,7 @@
       $$('#te-w [data-cpu]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cpu === cpu)));
       $('#te-list').innerHTML = INS.map((x, k) => {
         const kd = kind(x), done = k <= i;
-        const how = !done ? x.how : kd === 'direct' ? 'direct · full speed' : kd === 'bad' ? '✕ no trap, so the change is silently ignored' : 'VM exit → emulate → VM entry';
+        const how = !done ? x.how : kd === 'direct' ? 'direct · full speed' : kd === 'bad' ? '✕ no trap, and the change is silently ignored' : 'VM exit → emulate → VM entry';
         return `<div class="ins ${done ? kd : 'pend'}${k === i ? ' cur' : ''}"><span class="n">${k + 1}</span><span>${x.t}</span><span class="how">${how}</span></div>`;
       }).join('');
       const run = INS.slice(0, i + 1), ex = run.filter((x) => kind(x) === 'exit').length, bad = run.filter((x) => kind(x) === 'bad').length;
@@ -1040,10 +1040,10 @@
         `<div><div class="lab">VM exits</div><div class="big" style="color:var(--co)">${ex}</div><div class="sub">each costs hundreds to thousands of cycles</div></div>` +
         `<div class="${bad ? 'warn' : ''}"><div class="lab">silently wrong</div><div class="big">${bad}</div></div>`;
       const x = INS[i];
-      $('#te-out').innerHTML = i < 0 ? 'The guest kernel runs directly on the CPU, outside real kernel mode. Step through its instructions.'
-        : kind(x) === 'direct' ? `<code>${x.t}</code> is not privileged, so it runs on the real CPU at full speed, with no hypervisor involvement.`
-        : kind(x) === 'bad' ? `<code>popf</code> is <em>sensitive</em> (it controls interrupts) but not privileged. In ring 1, classic x86 simply ignores the interrupt-flag change and <b class="bad">does not trap</b>. The guest now wrongly believes that interrupts are off, and the hypervisor never finds out.`
-        : `<code>${x.t}</code> ${x.how}, which is privileged. After the <b class="os">VM exit</b>, ${x.emu}, then <b class="os">VM entry</b> returns to the guest's next instruction.`;
+      $('#te-out').innerHTML = i < 0 ? 'The guest kernel runs directly on the CPU, but not in real kernel mode. Click Next to run one instruction at a time.'
+        : kind(x) === 'direct' ? `<code>${x.t}</code> is not privileged, so it runs on the real CPU at full speed, and the hypervisor does nothing.`
+        : kind(x) === 'bad' ? `<code>popf</code> is <em>sensitive</em> (it controls interrupts) but not privileged. In ring 1, classic x86 ignores the change to the interrupt flag and <b class="bad">does not trap</b>. The guest now wrongly believes that interrupts are off, and the hypervisor does not know about it.`
+        : `<code>${x.t}</code> ${x.how}, which is privileged. After the <b class="os">VM exit</b>, ${x.emu}. Then the <b class="os">VM entry</b> returns to the guest's next instruction.`;
       $('#te-prev').disabled = i < 0; $('#te-next').disabled = i === INS.length - 1; $('#te-all').disabled = i === INS.length - 1;
     }
     const ctl = Academy.register('s4-4', { steps: INS.length, readStep: 0, show: (k) => { i = k - 1; render(); } });

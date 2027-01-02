@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Scheduling by Hand · R04</title>
-<meta name="description" content="CSCI 3753 Recitation 04 draws FCFS, SJF, SRTF, and round-robin Gantt charts on one workload, computes waiting, turnaround, and response time, states the course's tie-breaking conventions, and offers help with Lab01 and Lab02.">
+<meta name="description" content="CSCI 3753 Recitation 04. You draw FCFS, SJF, SRTF, and round-robin Gantt charts for the same four processes, compute waiting, turnaround, and response time, learn the two tie-breaking rules of the course, and get help with Lab01 and Lab02.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -48,8 +48,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 04 · Week 4</div>
-    <h1>One workload, four <span class="accent">schedules</span></h1>
-    <p class="lede">Lecture 06 compares scheduling algorithms. In this recitation, you draw them yourself. Specifically, you schedule the same four processes under FCFS, SJF, SRTF, and round robin, compute the waiting, turnaround, and response time for each, and apply the two tie-breaking rules that the course's problems use. The rest of the session is lab help. Lab01 is due Sunday, and Lab02 is open.</p>
+    <h1>Scheduling <span class="accent">by hand</span></h1>
+    <p class="lede">In Lecture 06, we compared scheduling algorithms. In this recitation, you apply four of them to the same four processes. For FCFS, SJF, SRTF, and round robin, you draw the schedule as a Gantt chart, which is a timeline that shows which process runs when. You then compute the waiting, turnaround, and response times. You also learn the two tie-breaking rules that all problems in this course use. The rest of the session is for lab help, because Lab01 is due Sunday and Lab02 is open.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of threads, the scheduler, and the three measures</div>
       <div><b>5–25</b>Worked example with four Gantt charts</div>
@@ -90,7 +90,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 1 · follow along</div>
     <h2>The workload and the rules</h2>
-    <p class="ch-lede">Try each chart on paper for a minute before your TA draws it. Then open the answer.</p>
+    <p class="ch-lede">Before your TA draws a chart, try it on paper for a minute. Then open the answer and compare.</p>
   </div>
   <div class="sec">
     <div class="two-up">
@@ -101,7 +101,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         </table>
       </div>
       <div class="prose">
-        <p>The <b>measures</b> below are computed per process.</p>
+        <p>For each process, we compute the <b>measures</b> below. The burst is the CPU time that the process needs.</p>
         <ul>
           <li>turnaround = completion − arrival</li>
           <li>waiting = turnaround − burst</li>
@@ -111,7 +111,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     </div>
     <div class="note note-key">
       <span class="note-tag">Two rules used in every course problem</span>
-      <p><b>1.</b> In SJF and SRTF, equal bursts (or equal remaining times) go to the process that <strong>arrived first</strong>. <b>2.</b> In RR, if a new arrival and a process whose quantum just expired enter the ready queue at the same moment, the <strong>new arrival is queued first</strong>.</p>
+      <p><b>1.</b> In SJF and SRTF, if two processes have equal bursts (or equal remaining times), the one that <strong>arrived first</strong> runs first. <b>2.</b> In RR, a new process may arrive at the same moment that the quantum of the running process expires. Both enter the ready queue, and the <strong>new arrival is queued first</strong>.</p>
     </div>
   </div>
 </section>
@@ -125,12 +125,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <h3><span class="sec-no">2.1</span>FCFS</h3>
     <details class="fold"><summary>Chart and waiting times</summary><div class="prose">
       <div class="gantt" data-g="fcfs"></div>
-      <p>The waiting times are 0, 5, 7, and 7, so the average is <b>4.75</b>. P3 needs 1 unit, but it waits 7. This is the convoy effect.</p>
+      <p>The waiting times are 0, 5, 7, and 7, so the average is <b>4.75</b>. P3 needs only 1 unit of CPU time, but it waits for 7 units because longer processes run before it. This is the convoy effect.</p>
     </div></details>
     <h3><span class="sec-no">2.2</span>SJF (nonpreemptive)</h3>
     <details class="fold"><summary>Chart and waiting times</summary><div class="prose">
       <div class="gantt" data-g="sjf"></div>
-      <p>At 0, only P1 has arrived. Therefore, P1 runs to 7, even though shorter jobs arrive in the meantime. At 7, the choice is among P2 (4), P3 (1), and P4 (4). P3 goes first. Then P2 goes before P4 by rule 1. The waiting times are 0, 6, 3, and 7, so the average is <b>4.00</b>.</p>
+      <p>At time 0, only P1 has arrived, so it runs. SJF is nonpreemptive, so P1 runs until 7, even though shorter processes arrive before that. At 7, the scheduler can choose among P2 (4), P3 (1), and P4 (4). P3 has the shortest burst, so it runs first. P2 and P4 have equal bursts, and P2 arrived earlier, so P2 runs before P4 (rule 1). The waiting times are 0, 6, 3, and 7, so the average is <b>4.00</b>.</p>
     </div></details>
   </div>
 </section>
@@ -139,16 +139,16 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 3</div>
     <h2>SRTF</h2>
-    <p class="ch-lede">Decide again at every arrival, based on the <em>remaining</em> time. Keep a column of remaining times.</p>
+    <p class="ch-lede">Each time a process arrives or finishes, compare the <em>remaining</em> times of all ready processes and run the one with the shortest. It helps to write down the remaining times in a column.</p>
   </div>
   <div class="sec">
     <details class="fold"><summary>Step by step</summary><div class="prose">
       <ul>
-        <li>At t = 0, P1 runs (7 left).</li>
-        <li>At t = 2, P2 arrives with 4, which is less than the 5 that P1 has left. Therefore, P1 is preempted, and P2 runs.</li>
-        <li>At t = 4, P3 arrives with 1, which is less than the 2 that P2 has left. P3 runs and finishes at 5.</li>
-        <li>At t = 5, P4 arrives with 4. The remaining times are 5 for P1, 2 for P2, and 4 for P4. P2 runs and finishes at 7.</li>
-        <li>At t = 7, P4 (4) goes before P1 (5). P4 finishes at 11, and P1 finishes at 16.</li>
+        <li>At t = 0, only P1 is ready, so it runs (7 left).</li>
+        <li>At t = 2, P2 arrives with a burst of 4. P1 still has 5 left, so P2 is shorter. P2 preempts P1 and runs.</li>
+        <li>At t = 4, P3 arrives with a burst of 1. P2 still has 2 left, so P3 preempts P2, and it finishes at 5.</li>
+        <li>At t = 5, P4 arrives with a burst of 4. The remaining times are 5 for P1, 2 for P2, and 4 for P4, so P2 runs, and it finishes at 7.</li>
+        <li>At t = 7, P4 has 4 left and P1 has 5 left, so P4 runs first and finishes at 11. P1 then runs and finishes at 16.</li>
       </ul>
       <div class="gantt" data-g="srtf"></div>
       <p>The waiting times are 9, 1, 0, and 2, so the average is <b>3.00</b>. The response times are 0, 0, 0, and 2, so the average is 0.50.</p>
@@ -160,7 +160,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 4</div>
     <h2>Round robin, q = 2</h2>
-    <p class="ch-lede">Write down the ready queue after every event. Most mistakes happen in this step.</p>
+    <p class="ch-lede">Write down the ready queue each time a process arrives, finishes, or uses up its quantum. Most mistakes in round robin come from a wrong order in this queue.</p>
   </div>
   <div class="sec">
     <details class="fold"><summary>The queue, event by event</summary><div class="prose">
@@ -193,7 +193,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <h2>Compare</h2>
   </div>
   <div class="sec">
-    <details class="fold"><summary>All four, side by side</summary><div class="prose">
+    <details class="fold"><summary>The averages of all four algorithms</summary><div class="prose">
       <div class="table-wrap">
         <table class="cmp">
           <thead><tr><th></th><th>FCFS</th><th>SJF</th><th>SRTF</th><th>RR q=2</th></tr></thead>
@@ -204,9 +204,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
           </tbody>
         </table>
       </div>
-      <p>SRTF is best in every column here. However, it needs to know the burst lengths, and a real OS does not know them. In contrast, RR needs no such knowledge and still keeps the response time low. The cost is a higher turnaround.</p>
+      <p>SRTF has the lowest value in every row here, but it needs to know the burst lengths, and a real OS does not know them. RR does not need them, and its response time is still low. However, its average turnaround is the highest of the four.</p>
     </div></details>
-    <p class="prose">To practice with your own workloads, use the <a href="../lectures/06-scheduling.html#s3-3">Lecture 06 scheduler</a>. It follows the same two rules.</p>
+    <p class="prose">To practice with other processes, use the <a href="../lectures/06-scheduling.html#s3-3">Lecture 06 scheduler</a>. It follows the same two rules.</p>
   </div>
 </section>
 
@@ -219,9 +219,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <div class="prose">
       <ul>
-        <li><b>Lab01.</b> If the zombie check fails, reread the buffering warning in Step 4 of the Lab01 tutorial and <code>fork2.c</code> from R03.</li>
-        <li><b>Lab02.</b> <code>man 5 proc</code> documents every field of <code>/proc/&lt;pid&gt;/stat</code>. <code>taskset</code>, <code>nice</code> and <code>chrt</code> each have a man page. Kill leftover spinners before you leave the VM.</li>
-        <li><b>PS1.</b> TAs can explain the rules and the three measures above. However, they do not solve or check the PS1 problems.</li>
+        <li><b>Lab01.</b> If the zombie check fails, read the warning about buffering in Step 4 of the Lab01 tutorial again, and look at <code>fork2.c</code> from R03.</li>
+        <li><b>Lab02.</b> <code>man 5 proc</code> describes every field of <code>/proc/&lt;pid&gt;/stat</code>. <code>taskset</code>, <code>nice</code> and <code>chrt</code> each have a man page. Before you leave the VM, kill all spinners that are still running.</li>
+        <li><b>PS1.</b> TAs can explain the rules and the three measures above, but they do not solve or check the PS1 problems.</li>
       </ul>
     </div>
     <div class="code"><span class="ln">SHARE=$PWD/labs/02-scheduling/submit env/run.sh</span><span class="ln"><span class="c"># in the VM</span></span><span class="ln">cd /share &amp;&amp; gcc -Wall -Werror -O2 -o /tmp/spin spin.c</span></div>
@@ -232,7 +232,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 7</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">The exit ticket is not graded. Answer each question, then check.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question, and then check your answer.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
@@ -240,11 +240,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">Under SRTF, a process with 3 units left is running when a process with a 2-unit burst arrives. What happens?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is nonpreemptive SJF. SRTF re-decides at every arrival.">The running process finishes first.</button>
+          <button type="button" class="q-opt" data-why="This is what nonpreemptive SJF does. SRTF compares the remaining times again when a process arrives.">The running process finishes first.</button>
           <button type="button" class="q-opt" data-ok>The running process is preempted and the new one runs.</button>
-          <button type="button" class="q-opt" data-why="SRTF has no quantum. Only arrivals and completions trigger a decision.">They take turns, one unit each.</button>
+          <button type="button" class="q-opt" data-why="Processes take turns in round robin. SRTF has no quantum, and it makes a decision only when a process arrives or completes.">They take turns, one unit each.</button>
         </div>
-        <div class="q-fb ok">Right. The new process has 2 units remaining, which is less than 3.</div>
+        <div class="q-fb ok">Right. The new process has 2 units left and the running process has 3, so the new one is shorter.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -254,10 +254,10 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         <div class="q-text">In RR, at t = 8, P1's quantum expires and P2 arrives. Under the course's rule, who is ahead in the ready queue?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>P2, the new arrival</button>
-          <button type="button" class="q-opt" data-why="Rule 2 puts the new arrival first.">P1, the preempted process</button>
-          <button type="button" class="q-opt" data-why="Round robin does not look at priorities or burst lengths.">Whichever has the shorter burst</button>
+          <button type="button" class="q-opt" data-why="By rule 2, the new arrival enters the queue before the process whose quantum expired.">P1, the preempted process</button>
+          <button type="button" class="q-opt" data-why="Round robin does not use burst lengths. The order in the queue depends only on when a process enters it.">Whichever has the shorter burst</button>
         </div>
-        <div class="q-fb ok">Right. Write down this rule on every RR problem you solve.</div>
+        <div class="q-fb ok">Right. By rule 2, the new arrival is queued first. Use this rule in every RR problem you solve.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -273,10 +273,10 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="table-wrap">
       <table class="cs">
         <tbody>
-          <tr><td>FCFS</td><td>Runs processes in arrival order, each to completion. It is nonpreemptive.</td></tr>
-          <tr><td>SJF</td><td>Runs the arrived process with the shortest burst, to completion. It is nonpreemptive.</td></tr>
+          <tr><td>FCFS</td><td>Runs the processes in the order in which they arrive, each until it completes. It is nonpreemptive.</td></tr>
+          <tr><td>SJF</td><td>Among the processes that have arrived, runs the one with the shortest burst until it completes. It is nonpreemptive.</td></tr>
           <tr><td>SRTF</td><td>Runs the process with the shortest remaining time, and decides again at every arrival. It is preemptive SJF.</td></tr>
-          <tr><td>RR, quantum q</td><td>Runs the front of the queue for at most q, then moves it to the back.</td></tr>
+          <tr><td>RR, quantum q</td><td>Runs the process at the front of the queue for at most q, and then moves it to the back if it has not finished.</td></tr>
           <tr><td>turnaround</td><td>completion − arrival</td></tr>
           <tr><td>waiting</td><td>turnaround − burst (time spent ready, not running)</td></tr>
           <tr><td>response</td><td>first run − arrival</td></tr>

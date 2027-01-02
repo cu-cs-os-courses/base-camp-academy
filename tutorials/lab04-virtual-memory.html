@@ -43,12 +43,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 4 · Weeks 9–13 · due Sun Mar 28</div>
-    <h1>Watch the kernel page, then <span class="accent">be</span> the pager</h1>
-    <p class="lede">This page walks you through Lab04 step by step. In this lab, you first watch how the kernel hands memory to a program, and then you decide yourself what stays in memory. In Part 1, <code>touch.c</code> measures how much memory a program really holds before and after it uses a 64 MiB region. In Part 2, you write the eviction policy of a simulator, and the simulator measures how long 20 processes wait for the disk. This page, the header comment of each file in <code>labs/04-virtual-memory/submit/</code>, and <code>check/sim/simulator.h</code> are the specification for this lab.</p>
+    <h1>Page faults, and your own <span class="accent">pager</span></h1>
+    <p class="lede">This page guides you through Lab04 step by step. In Part 1, you write <code>touch.c</code>, a program that measures how much physical memory it really uses, before and after it writes to a 64 MiB region. In Part 2, a simulator runs 20 processes that do not all fit in memory. You write the policy that decides which pages stay in memory, and the simulator measures how long the processes wait for the disk. This page, the header comment of each file in <code>labs/04-virtual-memory/submit/</code>, and <code>check/sim/simulator.h</code> are the specification for this lab.</p>
     <div class="steps-map">
       <div><b>Step 0–1</b>Get the lab and touch.c</div>
-      <div><b>Step 2</b>Meet the simulator</div>
-      <div><b>Step 3–4</b>Design your LRU, then measure it</div>
+      <div><b>Step 2</b>The simulator</div>
+      <div><b>Step 3–4</b>Design your LRU, and measure it</div>
       <div><b>Step 5–7</b>make check, report, and submit</div>
     </div>
   </div>
@@ -59,9 +59,9 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <p class="rail-title">Steps</p>
     <a href="#s0"><span class="n">0</span>Get the lab</a>
     <a href="#s1"><span class="n">1</span>touch.c</a>
-    <a href="#s2"><span class="n">2</span>Meet the simulator</a>
+    <a href="#s2"><span class="n">2</span>The simulator</a>
     <a href="#s3"><span class="n">3</span>Design your LRU</a>
-    <a href="#s4"><span class="n">4</span>Measure and iterate</a>
+    <a href="#s4"><span class="n">4</span>Measure and improve</a>
     <a href="#s5"><span class="n">5</span>make check</a>
     <a href="#s6"><span class="n">6</span>The report</a>
     <a href="#s7"><span class="n">7</span>Submit</a>
@@ -72,9 +72,9 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <nav>
         <a href="#s0"><span class="n">0</span>Get the lab</a>
         <a href="#s1"><span class="n">1</span>touch.c</a>
-        <a href="#s2"><span class="n">2</span>Meet the simulator</a>
+        <a href="#s2"><span class="n">2</span>The simulator</a>
         <a href="#s3"><span class="n">3</span>Design your LRU</a>
-        <a href="#s4"><span class="n">4</span>Measure and iterate</a>
+        <a href="#s4"><span class="n">4</span>Measure and improve</a>
         <a href="#s5"><span class="n">5</span>make check</a>
         <a href="#s6"><span class="n">6</span>The report</a>
         <a href="#s7"><span class="n">7</span>Submit</a>
@@ -85,7 +85,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 0</div>
     <h2>Get the lab</h2>
-    <p class="ch-lede">Pull Lab04 into your repository, boot the VM with the whole Lab04 directory, and compile touch.c once.</p>
+    <p class="ch-lede">The goal of this step is to pull Lab04 into your repository, boot the VM with the whole Lab04 directory, and compile touch.c once.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -93,7 +93,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, pull the new lab.</b></p>
           <div class="code"><span class="ln">git pull upstream main</span><span class="ln">git push</span><span class="ln">ls labs/04-virtual-memory/submit     <span class="c"># pager-lru.c  report.md  touch.c</span></span></div>
-          <p>Lab04 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release never touches your <code>submit/</code> directories, so your earlier work stays as it is.</p>
+          <p>Lab04 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release does not change your <code>submit/</code> directories, so your earlier work stays as it is.</p>
           <p>In this lab, you edit the three files below.</p>
           <div class="table-wrap">
             <table class="t">
@@ -105,20 +105,20 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
               </tbody>
             </table>
           </div>
-          <p>The directory <code>check/sim/</code> holds a <span class="ref" data-sec="L14 §0.2" data-title="Pages and frames" data-href="../lectures/14-paging.html#s0-2">paging<span class="ref-body">Paging cuts the memory of a process into pieces of one fixed size, called pages. Physical memory is cut into frames of the same size, and any page can go in any free frame. A typical page is 4 KiB.</span></span> simulator, written by Dr. Alva Couch at Tufts University. You compile it together with your own file, but you never change it.</p>
+          <p>The directory <code>check/sim/</code> holds a <span class="ref" data-sec="L14 §0.2" data-title="Pages and frames" data-href="../lectures/14-paging.html#s0-2">paging<span class="ref-body">Paging divides the memory of a process into pieces of one fixed size, which are called pages. Physical memory is divided into frames of the same size, so any page can go in any free frame. A typical page is 4 KiB.</span></span> simulator, written by Dr. Alva Couch at Tufts University. You compile it together with your own file, but you do not change it.</p>
         </li>
         <li>
           <p><b>Boot the VM, and share the whole Lab04 directory with it.</b></p>
           <div class="code"><span class="ln">SHARE=$PWD/labs/04-virtual-memory env/run.sh</span></div>
-          <p>Run it from the repository root. The VM now sees <code>labs/04-virtual-memory</code> at <code>/share</code>, with <code>submit/</code> and <code>check/</code> inside it. This lab shares the whole lab directory, not only <code>submit/</code>, because in Step 2 you compile the simulator in <code>check/sim/</code>.</p>
+          <p>Run it from the repository root. The VM now sees <code>labs/04-virtual-memory</code> at <code>/share</code>, with <code>submit/</code> and <code>check/</code> inside it. This lab shares the whole lab directory and not only <code>submit/</code>, because in Step 2 you compile the simulator in <code>check/sim/</code>.</p>
         </li>
         <li>
           <p><b>In the VM, compile touch.c, and run it.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">gcc -Wall -Werror -O2 -o /tmp/touch submit/touch.c</span><span class="ln">/tmp/touch</span><span class="ln hl">RSS_KB_BEFORE=-1</span><span class="ln hl">RSS_KB_AFTER=-1</span><span class="ln hl">FAULT_DELTA=0</span></div>
-          <p>These are the flags that <code>make check</code> uses. <code>-o /tmp/touch</code> puts the binary outside <code>/share</code>, because it is a build product, not part of your submission. Every <code>TODO</code> is still empty, so both readers return -1, and the difference of two -1 values is 0. From now on, you edit on your laptop, save, and then recompile and rerun in the VM.</p>
+          <p><code>make check</code> uses the same flags. <code>-o /tmp/touch</code> puts the binary outside <code>/share</code>, because you do not submit the binary. You have not filled in any <code>TODO</code> yet, so the two functions that read the numbers both return -1. FAULT_DELTA is the difference of two such values, so it is 0. From now on, you edit on your laptop, save, and then recompile and rerun in the VM.</p>
         </li>
       </ol>
-      <p>Lab04 opens in the week of Lecture 13. Pages, page faults, and page replacement come in Lectures 14 to 16, while you work on this lab. Therefore, a new idea is underlined with a dashed line where you first need it. Click it for a short explanation and a link to the lecture section.</p>
+      <p>Lab04 opens in the week of Lecture 13. Lectures 14 to 16 are about pages, page faults, and page replacement, and we cover them while you work on this lab. A new idea is underlined with a dashed line where you first need it, and you can click it to see a short explanation and a link to the lecture section.</p>
     </div>
   </div>
 </section>
@@ -126,8 +126,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <section class="chapter" id="s1">
   <div class="ch-head">
     <div class="ch-no">Step 1</div>
-    <h2>touch.c, watching pages arrive</h2>
-    <p class="ch-lede">The goal of this step is to see how much memory a program really holds after <code>malloc</code> returns, and when that amount changes. touch.c allocates a 64 MiB region, measures itself, writes one byte into every page of the region, and measures itself again. It prints exactly three lines, <code>RSS_KB_BEFORE=</code>, <code>RSS_KB_AFTER=</code>, and <code>FAULT_DELTA=</code>, each followed by a whole number.</p>
+    <h2>touch.c, measure the memory of a program</h2>
+    <p class="ch-lede">The goal of this step is to see how much physical memory a program really has after <code>malloc</code> returns, and when this amount changes. touch.c allocates a 64 MiB region, measures itself, writes one byte into every page of the region, and measures itself again. It prints exactly three lines, <code>RSS_KB_BEFORE=</code>, <code>RSS_KB_AFTER=</code>, and <code>FAULT_DELTA=</code>, each followed by a whole number.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
@@ -135,26 +135,26 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>touch.c</code>.</b></p>
-          <p>There are three <code>TODO</code>s, namely two readers, <code>rss_kb()</code> and <code>faults()</code>, and the loop in <code>main</code>. <code>main</code> already allocates the region and prints the three lines, so you write only the parts marked <code>TODO</code>.</p>
+          <p>There are three <code>TODO</code>s. Two of them are functions that read a number from /proc, and we call these functions the readers. They are <code>rss_kb()</code> and <code>faults()</code>. The third one is the loop in <code>main</code>. The rest of <code>main</code> already allocates the region and prints the three lines, so you write only the parts marked <code>TODO</code>.</p>
         </li>
         <li>
-          <p><b>In the VM, look at the two values that the readers parse.</b></p>
+          <p><b>In the VM, look at the two values that the readers have to find.</b></p>
           <div class="code"><span class="ln">grep VmRSS /proc/self/status</span><span class="ln hl">VmRSS:	    1792 kB</span><span class="ln">awk '{print $10 + $12}' /proc/self/stat</span><span class="ln hl">119</span></div>
-          <p><code>/proc/self</code> is the <code>/proc</code> directory of whichever process reads it. Here that is <code>grep</code> or <code>awk</code>, and inside touch.c it is touch itself. The <code>VmRSS:</code> line gives the size of the <span class="ref" data-sec="L15 §0.4" data-title="Resident set" data-href="../lectures/15-virtual-memory.html#s0-4">resident set<span class="ref-body">The resident set of a process is the part of its memory that is in RAM right now. Its size is the resident set size, RSS. A process can own pages that are not in RAM, and Lecture 15 explains why.</span></span> in kB. Fields 10 and 12 of the stat file together count the process's <span class="ref" data-sec="L15 §1.1" data-title="Page faults" data-href="../lectures/15-virtual-memory.html#s1-1">page faults<span class="ref-body">A page fault is a trap that the MMU raises when a program touches a page whose page-table entry is invalid. The kernel handles it in six steps, and then it restarts the instruction, which now finds the page.</span></span> since the process started. Your numbers differ.</p>
+          <p><code>/proc/self</code> is the <code>/proc</code> directory of the process that opens it. In these two commands, it is the directory of <code>grep</code> or <code>awk</code>. When touch.c opens it, it is the directory of touch itself. The <code>VmRSS:</code> line gives the size of the <span class="ref" data-sec="L15 §0.4" data-title="Resident set" data-href="../lectures/15-virtual-memory.html#s0-4">resident set<span class="ref-body">The resident set of a process is the part of its memory that is in RAM right now. The size of this part is called the resident set size, or RSS. A process can also have pages that are not in RAM, and Lecture 15 explains why.</span></span> in kB. The sum of fields 10 and 12 of the stat file is the number of the process's <span class="ref" data-sec="L15 §1.1" data-title="Page faults" data-href="../lectures/15-virtual-memory.html#s1-1">page faults<span class="ref-body">A page fault is a trap that the MMU raises when a program accesses a page whose page-table entry is invalid. The kernel handles the fault in six steps. Then it restarts the instruction, which now finds the page in memory.</span></span> since the process started. Your numbers differ.</p>
         </li>
         <li>
           <p><b>Write <code>rss_kb()</code>.</b></p>
-          <p>Open <code>/proc/self/status</code>, find the line that starts with <code>VmRSS:</code>, and return its number. The number is already in kB. Return -1 if the file does not open or no line matches, and close the file before you return. Read <a href="https://man7.org/linux/man-pages/man3/fopen.3.html" target="_blank" rel="noopener">fopen(3)</a>, <a href="https://man7.org/linux/man-pages/man3/fgets.3.html" target="_blank" rel="noopener">fgets(3)</a>, and <a href="https://man7.org/linux/man-pages/man3/sscanf.3.html" target="_blank" rel="noopener">sscanf(3)</a> first. <code>fgets</code> reads one line at a time. <code>sscanf</code> parses a string with a format, and its return value says how many values it parsed. <a href="https://man7.org/linux/man-pages/man5/proc_pid_status.5.html" target="_blank" rel="noopener">proc_pid_status(5)</a> describes every line of the file.</p>
+          <p>Open <code>/proc/self/status</code>, find the line that starts with <code>VmRSS:</code>, and return its number. The number is already in kB, so you do not need to convert it. Return -1 if the file does not open or if no line matches, and close the file before you return. Before you write the code, read <a href="https://man7.org/linux/man-pages/man3/fopen.3.html" target="_blank" rel="noopener">fopen(3)</a>, <a href="https://man7.org/linux/man-pages/man3/fgets.3.html" target="_blank" rel="noopener">fgets(3)</a>, and <a href="https://man7.org/linux/man-pages/man3/sscanf.3.html" target="_blank" rel="noopener">sscanf(3)</a>. <code>fgets</code> reads one line at a time. <code>sscanf</code> reads values from a string according to a format, and returns how many values it read. <a href="https://man7.org/linux/man-pages/man5/proc_pid_status.5.html" target="_blank" rel="noopener">proc_pid_status(5)</a> describes every line of the file.</p>
         </li>
         <li>
           <p><b>Write <code>faults()</code>.</b></p>
-          <p>Open <code>/proc/self/stat</code>, and return field 10 plus field 12. Return -1 on failure. The stat file is one line of fields separated by spaces, and the header explains why splitting on spaces is safe for this program. Read <a href="https://man7.org/linux/man-pages/man3/fscanf.3.html" target="_blank" rel="noopener">fscanf(3)</a>, which reads from a file with the same formats as <code>sscanf</code>. The formats are described in sscanf(3), including how a conversion can read a field without storing it.</p>
+          <p>Open <code>/proc/self/stat</code>, and return the sum of field 10 and field 12. Return -1 on failure. The stat file has one line, and its fields are separated by spaces. The header explains why it is safe for this program to split the line at the spaces. Read <a href="https://man7.org/linux/man-pages/man3/fscanf.3.html" target="_blank" rel="noopener">fscanf(3)</a>, which uses the same formats as <code>sscanf</code> but reads from a file. The page sscanf(3) describes the formats, including how to read a field without storing it.</p>
         </li>
       </ol>
     </div>
     <figure class="fig">
       <div class="code"><span class="ln"><span class="c"># the finished touch.c</span></span><span class="ln">/tmp/touch</span><span class="ln hl">RSS_KB_BEFORE=1024</span><span class="ln hl">RSS_KB_AFTER=66816</span><span class="ln hl">FAULT_DELTA=16384</span></div>
-      <figcaption><span class="fno">Fig. 1.1</span>Sample output in the VM. Your numbers differ slightly from run to run. RSS grows by about 65,536 kB, which is 64 MiB, and there is about one page fault per 4 KiB page. <code>make check</code> requires a growth of at least 60,000 kB and at least 14,000 faults.</figcaption>
+      <figcaption><span class="fno">Fig. 1.1</span>Sample output in the VM. Your numbers differ slightly from run to run. RSS grows by about 65,536 kB, which is 64 MiB, and there is about one page fault for each 4 KiB page. <code>make check</code> requires a growth of at least 60,000 kB and at least 14,000 faults.</figcaption>
     </figure>
     </div>
     <div class="prose">
@@ -162,17 +162,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Recompile, and run touch before you write the loop.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -o /tmp/touch submit/touch.c</span><span class="ln">/tmp/touch</span><span class="ln hl">RSS_KB_BEFORE=1024</span><span class="ln hl">RSS_KB_AFTER=1280</span><span class="ln hl">FAULT_DELTA=2</span></div>
-          <p>Both readers now return positive numbers. However, nothing writes into the region yet, so AFTER is close to BEFORE, and FAULT_DELTA is small.</p>
+          <p>Both readers now return positive numbers. However, AFTER is close to BEFORE and FAULT_DELTA is small, because the program does not write into the region yet.</p>
         </li>
         <li>
           <p><b>Write the loop, recompile, and run touch again.</b></p>
-          <p>Write one byte into every <code>PAGE</code>-sized chunk of <code>region</code>. That is 64 MiB / 4096 B = 16,384 writes. Your output should now look like Fig. 1.1.</p>
+          <p>Write one byte into every <code>PAGE</code>-sized piece of <code>region</code>. This takes 64 MiB / 4096 B = 16,384 writes. Your output should now look like Fig. 1.1.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>A value of -1.</b> That reader failed to open the file or to parse it. Print the line it found. <b>AFTER is close to BEFORE.</b> The loop does not write into the region. <b>RSS_KB_BEFORE is already about 65,000.</b> Something touched the region before the first measurement.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>A value of -1.</b> The reader of this value could not open the file, or could not find the number in it. Print the line that it read. <b>AFTER is close to BEFORE.</b> The loop does not write into the region. <b>RSS_KB_BEFORE is already about 65,000.</b> The program already wrote to the region before the first measurement.</p></div>
     <details class="fold"><summary>Look deeper (ungraded). Transparent huge pages.</summary><div class="prose">
-      <p><a href="../lectures/14-paging.html#s2-1">L14 §2.1</a> mentions that pages larger than 4 KB, called huge pages, also exist. Real Linux can back a large region like yours with huge pages of 2 MB on its own, which it calls transparent huge pages. The course VM turns them off when it boots, so that one page fault brings in one 4 KiB page, as in Lecture 15. Nothing in <code>make check</code> or the report uses this fold.</p>
+      <p><a href="../lectures/14-paging.html#s2-1">L14 §2.1</a> mentions that pages larger than 4 KB, called huge pages, also exist. Real Linux can use huge pages of 2 MB for a large region like yours, even if the program does not ask for them. This feature is called transparent huge pages. The course VM turns it off when it boots, so that one page fault brings in one 4 KiB page, as in Lecture 15. You do not need this part for <code>make check</code> or the report.</p>
       <ol>
         <li>
           <p><b>In the VM, turn huge pages on, and run touch.</b></p>
@@ -182,7 +182,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Turn them off again, and run touch.</b></p>
           <div class="code"><span class="ln">echo never &gt; /sys/kernel/mm/transparent_hugepage/enabled</span><span class="ln">/tmp/touch</span><span class="ln hl">RSS_KB_BEFORE=1024</span><span class="ln hl">RSS_KB_AFTER=66816</span><span class="ln hl">FAULT_DELTA=16384</span></div>
-          <p>The same 64 MiB became resident in both runs, with about 30 times fewer faults when huge pages are on. A 64 MiB region holds only 32 pieces of 2 MB. The count is larger because the region that <code>malloc</code> returns does not start on a 2 MB boundary, so its two ends still fault in 4 KiB at a time.</p>
+          <p>In both runs, the whole 64 MiB is in RAM at the end, but there are about 30 times fewer faults when huge pages are on. A 64 MiB region has only 32 pieces of 2 MB, so you may expect about 32 faults. The count is larger, because the region that <code>malloc</code> returns does not start on a 2 MB boundary. Its two ends cannot use huge pages, so they still need one fault for each 4 KiB.</p>
         </li>
       </ol>
     </div></details>
@@ -192,17 +192,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <section class="chapter" id="s2">
   <div class="ch-head">
     <div class="ch-no">Step 2</div>
-    <h2>Meet the simulator</h2>
-    <p class="ch-lede">The goal of this step is to learn what the simulator models, what your <code>pageit()</code> can see and do, and how badly a simple policy scores. You build and run the baseline pager that comes with the simulator. There is no code to write in this step.</p>
+    <h2>The simulator</h2>
+    <p class="ch-lede">The goal of this step is to learn how the simulator works, and what your function <code>pageit()</code> can see and do in it. You also build and run the baseline pager that comes with the simulator, to see how badly a simple policy scores. You do not write code in this step.</p>
   </div>
   <div class="sec">
     <div class="prose">
-      <p>In Part 2, you play the part of the kernel's page-fault handler. The simulator runs 20 processes at the same time. Each process has an address space of 20 pages, and each page holds 128 instructions. The programs use between 4 and 15 of those pages, and all 20 processes share only <strong>100 physical frames</strong>. Therefore, the processes together need about twice as many pages as fit in memory. On every tick, each process whose current page is in memory runs one instruction, and each process whose page is not in memory is blocked. Then the simulator calls your <code>pageit()</code>. To <span class="ref" data-sec="L15 §1.2" data-title="Page in, page out" data-href="../lectures/15-virtual-memory.html#s1-2">page in<span class="ref-body">A page that is not in RAM lives in swap space, a disk area reserved as backing store. Paging in reads a page from there into a free frame. In this simulator every page out is a write to swap that takes 100 ticks, as if every victim were dirty (L15 §3.2).</span></span> or page out one page takes <strong>100 ticks</strong>. The score is the total number of blocked ticks divided by the total number of compute ticks. Lower is better.</p>
+      <p>In Part 2, you write the code that decides which pages are in memory. In a real system, the page-fault handler of the kernel does this job. The simulator runs 20 processes at the same time. Each process has an address space of 20 pages, and each page holds 128 instructions. The programs use between 4 and 15 of these pages. All 20 processes share only <strong>100 physical frames</strong>, so together they need about twice as many pages as fit in memory. Time in the simulator is counted in ticks. On every tick, each process runs one instruction if its current page is in memory, and it is blocked if the page is not in memory. Then the simulator calls your <code>pageit()</code>. To <span class="ref" data-sec="L15 §1.2" data-title="Page in, page out" data-href="../lectures/15-virtual-memory.html#s1-2">page in<span class="ref-body">A page that is not in RAM is stored in swap space, which is a disk area reserved as backing store. To page in means to read a page from there into a free frame. To page out means to remove a page from RAM. In this simulator, every page out is a write to swap that takes 100 ticks, as if every victim were dirty (L15 §3.2).</span></span> or page out one page takes <strong>100 ticks</strong>. The score is the total number of blocked ticks divided by the total number of compute ticks. A lower score is better, because it means that the processes wait less.</p>
       <ol>
         <li>
           <p><b>In the VM, build the simulator with the baseline pager.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">gcc -Wall -Werror -O2 -Icheck/sim -o /tmp/test-basic \</span><span class="ln">    check/sim/simulator.c check/sim/programs.c check/sim/pager-basic.c</span></div>
-          <p>gcc compiles the three files and links them into one program. <code>simulator.c</code> is the simulator, <code>programs.c</code> holds the programs that the processes run, and <code>pager-basic.c</code> holds a <code>pageit()</code>. <code>-Icheck/sim</code> tells gcc to look for header files in <code>check/sim</code> as well, so that <code>#include "simulator.h"</code> finds the header. The backslash at the end of the first line continues the command on the next line.</p>
+          <p>gcc compiles the three files and links them into one program. <code>simulator.c</code> is the simulator, <code>programs.c</code> has the programs that the processes run, and <code>pager-basic.c</code> has the <code>pageit()</code> of the baseline pager. <code>-Icheck/sim</code> tells gcc to look for header files in <code>check/sim</code> as well, so that <code>#include "simulator.h"</code> finds the header. The backslash at the end of the first line continues the command on the next line.</p>
         </li>
       </ol>
     </div>
@@ -212,25 +212,25 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Run it with seed 1, and keep only the score.</b></p>
           <div class="code"><span class="ln">/tmp/test-basic -seed 1 2&gt;&amp;1 | grep ratio</span><span class="ln hl">01713657: ratio blocked/compute=15.2964</span></div>
-          <p>A run takes about 5 seconds. The simulator writes everything to stderr, not to stdout. <code>2&gt;&amp;1</code> sends stderr to the same place as stdout, so that the pipe hands it to <code>grep</code>. Each line starts with the tick at which it was written. The seed fixes every random choice in the run. Therefore, the same seed gives exactly the same run and the same ratio, every time.</p>
+          <p>A run takes about 5 seconds. The simulator writes everything to stderr, not to stdout. <code>2&gt;&amp;1</code> sends stderr to the same place as stdout, so that <code>grep</code> receives it through the pipe. Each line starts with the tick at which it was written. The seed decides every random choice in the run, so the same seed always gives exactly the same run and the same ratio.</p>
         </li>
         <li>
-          <p><b>Run seeds 2 and 3, and look at a whole run once.</b></p>
+          <p><b>Run seeds 2 and 3, and look at the whole output once.</b></p>
           <div class="code"><span class="ln">/tmp/test-basic -seed 2 2&gt;&amp;1 | grep ratio</span><span class="ln">/tmp/test-basic -seed 3 2&gt;&amp;1 | grep ratio</span><span class="ln">/tmp/test-basic -seed 1</span></div>
-          <p>The baseline scores about 15 on all three seeds, as Fig. 2.1 shows. Write the three ratios down, because report question 2 compares your pager with them. The flag <code>-help</code> lists the other flags, and Step 4 uses two of them.</p>
+          <p>The baseline scores about 15 on all three seeds, as Fig. 2.1 shows. Write the three ratios down, because in report question 2 you compare your pager with them. The flag <code>-help</code> lists the other flags, and Step 4 uses two of them.</p>
         </li>
       </ol>
     </div>
     <figure class="fig">
       <div class="code"><span class="ln">/tmp/test-basic -seed 1</span><span class="ln hl">00000000: random seed 1</span><span class="ln hl">00000000: using 20 processors</span><span class="ln hl">01713657: simulation ends</span><span class="ln hl">01713657: 25552000 blocked cycles</span><span class="ln hl">01713657: 1670456 compute cycles</span><span class="ln hl">01713657: ratio blocked/compute=15.2964</span></div>
-      <figcaption><span class="fno">Fig. 2.1</span>A whole run of the baseline in the VM. Seeds 2 and 3 score 14.4419 and 14.8992.</figcaption>
+      <figcaption><span class="fno">Fig. 2.1</span>The whole output of the baseline in the VM. Seeds 2 and 3 score 14.4419 and 14.8992.</figcaption>
     </figure>
     </div>
     <div class="prose">
       <ol start="4">
         <li>
           <p><b>On your laptop, read <code>check/sim/simulator.h</code>, and check the interface below against it.</b></p>
-          <p><code>pageit(Pentry q[MAXPROCESSES])</code> receives one entry per process slot, as the table below shows.</p>
+          <p><code>pageit(Pentry q[MAXPROCESSES])</code> receives an array with one entry for each process slot. The table below shows the fields of an entry.</p>
         </li>
       </ol>
     </div>
@@ -241,25 +241,25 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
           <tr><td>active</td><td>1 if a process runs in this slot, 0 if the slot is empty</td></tr>
           <tr><td>pc</td><td>the program counter. The page that the process needs now is <code>pc / PAGESIZE</code>.</td></tr>
           <tr><td>npages</td><td>the number of pages in the process's address space, 20 while it is active</td></tr>
-          <tr><td>pages[]</td><td>1 if the page is in memory, 0 if it is not. A 0 covers three situations, namely out, going out, and coming in. The map alone cannot tell them apart.</td></tr>
+          <tr><td>pages[]</td><td>1 if the page is in memory, 0 if it is not. A 0 can mean that the page is out, that it is going out, or that it is coming in. You cannot see from this array which of the three it is.</td></tr>
         </tbody>
       </table>
     </div>
     <div class="prose">
-      <p>You act through two functions, <code>pagein(proc, page)</code> and <code>pageout(proc, page)</code>. Both return 1 if the operation starts, is already underway, or is already done. Both return 0 if it cannot start. <code>pagein</code> cannot start when no frame is free, or when the page is still going out. <code>pageout</code> cannot start when the page is still coming in. An operation completes 100 ticks after it starts, and a frame that a pageout frees is free only then. When <code>pagein</code> returns 0 because memory is full, your pager must choose a <span class="ref" data-sec="L15 §3.1" data-title="The replacement mechanism" data-href="../lectures/15-virtual-memory.html#s3-1">victim<span class="ref-body">When no frame is free, a page fault needs page replacement. The kernel picks a victim page, writes it out if needed, marks it not present, and reads the wanted page into the freed frame.</span></span> to page out.</p>
+      <p>Your pager can call two functions, <code>pagein(proc, page)</code> and <code>pageout(proc, page)</code>. Both return 1 if the operation starts, is already underway, or is already done. Both return 0 if it cannot start. <code>pagein</code> cannot start when no frame is free, or when the page is still going out. <code>pageout</code> cannot start when the page is still coming in. An operation takes 100 ticks, so the frame of a page that goes out becomes free only 100 ticks after the pageout starts. When <code>pagein</code> returns 0 because memory is full, your pager must choose a <span class="ref" data-sec="L15 §3.1" data-title="The replacement mechanism" data-href="../lectures/15-virtual-memory.html#s3-1">victim<span class="ref-body">When no frame is free, the kernel has to replace a page to handle a page fault. It chooses a page to remove, which is called the victim. It writes the victim out if needed, marks it not present, and reads the wanted page into the frame that is now free.</span></span> to page out.</p>
       <ol start="5">
         <li>
           <p><b>Read <code>check/sim/pager-basic.c</code>, and find out why it scores so badly.</b></p>
-          <p>Read its loop. For one tick, count how many processes it can serve. Then check whether it ever frees a frame. The flag <code>-page</code> logs every pagein and pageout that a run starts, so <code>grep</code> on its output counts them. Report question 2 asks for this explanation.</p>
+          <p>Read its loop. Count how many processes it can serve in one tick. Then check whether it ever frees a frame. The flag <code>-page</code> logs every pagein and pageout that a run starts, so you can count them with <code>grep</code>. You need this explanation for report question 2.</p>
         </li>
         <li>
           <p><b>Read the five program shapes below.</b></p>
-          <p>The simulator runs 40 processes in total, at most 20 at a time. It gives them the five shapes in turn, so each shape runs 8 times. A <code>run n</code> executes n instructions in a row.</p>
+          <p>The simulator runs 40 processes in total, at most 20 at a time. Each process has one of the five shapes below, and the simulator uses the shapes in turn, so each shape runs 8 times. In the shapes, <code>run n</code> means that the program executes n instructions in a row.</p>
         </li>
       </ol>
     </div>
     <div class="code"><span class="ln">1: loop w/ branch      2: one loop       3: doubly nested</span><span class="ln">   for 10 30              for 20 50         for 10 20</span><span class="ln">     run 500                run 1129          run 1166</span><span class="ln">     if .4                end                 for 10 20</span><span class="ln">       run 900            exit                  run 516</span><span class="ln">     else                                     end</span><span class="ln">       run 131         4: linear            end</span><span class="ln">     endif                run 1911          exit</span><span class="ln">   end                    exit</span><span class="ln">   exit                5: probabilistic backward branch</span><span class="ln">                          for 10 20</span><span class="ln">                            label: run 500</span><span class="ln">                            if .5 goto label</span><span class="ln">                          end</span><span class="ln">                          exit</span></div>
-    <div class="prose"><p>Which branches fire, and how many iterations run, depend on the seed. Therefore, you can never predict one execution, only its shape. The shapes matter mostly for report question 3. For LRU, you need only one assumption, namely <span class="ref" data-sec="L15 §0.2" data-title="Locality of reference" data-href="../lectures/15-virtual-memory.html#s0-2">locality<span class="ref-body">Most programs reuse the pages they referenced recently. Loops run through the same instructions again and again, and execution is mostly linear. Therefore, the recent past is a good guess about the near future, most of the time.</span></span>.</p></div>
+    <div class="prose"><p>The seed decides which branches are taken and how many iterations a loop runs. Therefore, you can know only the shape of an execution, and you cannot predict the execution itself. You need the shapes mostly for report question 3. LRU does not use them, because it depends on only one assumption, which is <span class="ref" data-sec="L15 §0.2" data-title="Locality of reference" data-href="../lectures/15-virtual-memory.html#s0-2">locality<span class="ref-body">Most programs reuse the pages that they referenced recently, because loops run the same instructions again and again, and execution is mostly linear. Therefore, if you know which pages a program used recently, you can usually guess which pages it will use next.</span></span>.</p></div>
   </div>
 </section>
 
@@ -267,18 +267,18 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 3</div>
     <h2>Design your LRU</h2>
-    <p class="ch-lede">The goal of this step is to turn the <span class="ref" data-sec="L16 §1.1" data-title="LRU" data-href="../lectures/16-paging-policy.html#s1-1">LRU<span class="ref-body">Least-recently-used replacement evicts the page that has gone unused for the longest time. It uses the past as a guess about the future, so it needs the time of last use of every page.</span></span> policy into code. Your <code>pageit()</code> keeps the page that each active process needs in memory as often as it can. When it must evict, it evicts the least recently used page.</p>
+    <p class="ch-lede">The goal of this step is to turn the <span class="ref" data-sec="L16 §1.1" data-title="LRU" data-href="../lectures/16-paging-policy.html#s1-1">LRU<span class="ref-body">Least-recently-used replacement evicts the page that has not been used for the longest time. It uses the past as a guess about the future, so it has to know when each page was last used.</span></span> policy into code. Your <code>pageit()</code> should keep the page that each active process needs in memory as often as it can. When memory is full and a page has to be evicted, it evicts the least recently used page.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>On your laptop, open <code>submit/pager-lru.c</code>, and delete the placeholder.</b></p>
-          <p>Delete the <code>fprintf</code> and <code>exit</code> lines, which only make the empty skeleton compile. Keep <code>tick++</code> as the last thing the function does on every path. A <code>return</code> in the middle that skips it freezes your clock. The skeleton declares <code>initialized</code>, <code>tick</code>, and <code>timestamps</code> as <code>static</code>. A <code>static</code> variable inside a function keeps its value from one call to the next, so your pager remembers what it saw on earlier ticks.</p>
+          <p>Delete the <code>fprintf</code> and <code>exit</code> lines, which only make the empty skeleton compile. Keep <code>tick++</code> as the last thing the function does on every path. If a <code>return</code> in the middle skips it, your clock does not move forward in that call. The skeleton declares <code>initialized</code>, <code>tick</code>, and <code>timestamps</code> as <code>static</code>. A <code>static</code> variable inside a function keeps its value from one call to the next, so your pager remembers what it saw on earlier ticks.</p>
         </li>
         <li>
           <p><b>Decide how <code>pageit()</code> does each of the four jobs below, before you write it.</b></p>
-          <p>Each call is one tick. On every tick, your function has four jobs.</p>
+          <p>The simulator calls your function once on every tick, and in each call, the function has to do all four jobs.</p>
         </li>
       </ol>
     </div>
@@ -286,17 +286,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <table class="t">
         <thead><tr><th>job</th><th>the question you must answer</th></tr></thead>
         <tbody>
-          <tr><td>1 · record use</td><td>Which (process, page) pairs are in use on this tick? The skeleton's <code>timestamps</code> array and <code>tick</code> counter store <span class="ref" data-sec="L16 §3.1" data-title="Exact LRU with timestamps" data-href="../lectures/16-paging-policy.html#s3-1">when each page was last used<span class="ref-body">One way to implement exact LRU is to store the time of last use with every page. At replacement time, the page with the oldest time is the victim. A real kernel cannot afford this on every memory reference. Your pager runs once per tick, so it can.</span></span>.</td></tr>
-          <tr><td>2 · request</td><td>For each active process whose needed page is not in memory, ask for it.</td></tr>
+          <tr><td>1 · record use</td><td>Which (process, page) pairs are in use on this tick? The skeleton's <code>timestamps</code> array and <code>tick</code> counter store <span class="ref" data-sec="L16 §3.1" data-title="Exact LRU with timestamps" data-href="../lectures/16-paging-policy.html#s3-1">when each page was last used<span class="ref-body">One way to implement exact LRU is to store with every page the time when it was last used. When a page has to be replaced, the page with the oldest time is the victim. In a real kernel, it would be too slow to store a time on every memory reference. Your pager runs only once per tick, so it can do this.</span></span>.</td></tr>
+          <tr><td>2 · request</td><td>For each active process, if the page that it needs is not in memory, request this page.</td></tr>
           <tr><td>3 · make room</td><td>If the request cannot start, choose a victim. It is the page in memory with the <em>oldest</em> timestamp (<a href="../lectures/16-paging-policy.html#s1-1">L16 §1.1</a>). Never choose a page that some process needs right now.</td></tr>
-          <tr><td>4 · in flight</td><td>A swap takes 100 ticks, and the page map cannot tell "going out" from "coming in" from "out". What stops your function from choosing the same victim again on the next tick? Does it matter?</td></tr>
+          <tr><td>4 · in flight</td><td>A swap takes 100 ticks, and during this time the pages array does not show whether a page is "going out", "coming in", or "out". What prevents your function from choosing the same victim again on the next tick? Does it matter if it does?</td></tr>
         </tbody>
       </table>
     </div>
     <div class="prose">
       <ol start="3">
         <li>
-          <p><b>Write the four jobs, then go on to Step 4 to build and run your pager.</b></p>
+          <p><b>Write the code for the four jobs. You build and run your pager in Step 4.</b></p>
         </li>
       </ol>
     </div>
@@ -306,8 +306,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <section class="chapter" id="s4">
   <div class="ch-head">
     <div class="ch-no">Step 4</div>
-    <h2>Measure and iterate</h2>
-    <p class="ch-lede">The goal of this step is to score your pager the way <code>make check</code> does, and to improve it until it passes with margin. <code>make check</code> averages the ratios of seeds 1, 2, and 3, and the average must be below <strong>1.28</strong>.</p>
+    <h2>Measure and improve</h2>
+    <p class="ch-lede">The goal of this step is to score your pager the way <code>make check</code> does, and to improve it until the score is clearly below the limit. <code>make check</code> computes the average ratio of seeds 1, 2, and 3, and the average must be below <strong>1.28</strong>.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -315,7 +315,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>In the VM, build the simulator with your pager.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -Icheck/sim -o /tmp/test-lru \</span><span class="ln">    check/sim/simulator.c check/sim/programs.c submit/pager-lru.c</span></div>
-          <p>Run it in <code>/share</code>. This is the build from Step 2, with your file in place of <code>pager-basic.c</code>. <code>make check</code> builds it with the same flags.</p>
+          <p>Run this command in <code>/share</code>. It is the same build as in Step 2, but with your file in place of <code>pager-basic.c</code>. <code>make check</code> builds it with the same flags.</p>
         </li>
         <li>
           <p><b>Score seeds 1, 2, and 3.</b></p>
@@ -325,10 +325,10 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Run seed 1 twice, and check that the two ratios are identical.</b></p>
           <div class="code"><span class="ln">for i in 1 2; do /tmp/test-lru -seed 1 2&gt;&amp;1 | grep ratio; done</span></div>
-          <p>The simulator is deterministic. Therefore, if the two lines differ, your pager is the cause.</p>
+          <p>The simulator gives the same result every time for the same seed. If the two lines differ, the cause is in your pager.</p>
         </li>
       </ol>
-      <p>The course that this lab comes from graded this ratio, averaged over several seeds, in the bands below.</p>
+      <p>This lab comes from another course, which graded the average ratio over several seeds. The table below shows its scale.</p>
     </div>
     <div class="table-wrap">
       <table class="t">
@@ -343,14 +343,14 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         </tbody>
       </table>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>"pager-lru not yet implemented".</b> The placeholder lines are still there. <b>The run never ends.</b> Stop it with Ctrl-C, namely press Control and c together. The simulator then prints the state of every page and exits. Rerun it with <code>-dead</code>. If it prints "All needed pages swapped out!" on every tick, then every process is waiting for a page that nobody brings in, and the simulator waits forever. Your function evicted without requesting, or requested nothing. <b>Two runs with the same seed differ.</b> The policy uses something that is not repeatable, such as <code>rand()</code>, the time, or an uninitialized variable. <b>A score around 5 or more.</b> Eviction barely works. Check that job 1 really updates the timestamps, and that job 3 picks the smallest one. <b>It is merely slow.</b> <code>make check</code> gives each run 120 seconds. Look for a loop inside <code>pageit</code> that keeps searching when no victim exists.</p></div>
-    <details class="fold"><summary>Look deeper (ungraded). Watch your policy think.</summary><div class="prose">
-      <p><code>-block</code> logs every time a process blocks and unblocks, and <code>-page</code> logs every pagein and pageout, each with its tick. Follow one process, for example the process in slot 3.</p>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>"pager-lru not yet implemented".</b> The placeholder lines are still there. <b>The run never ends.</b> Press Control and c together (Ctrl-C) to stop it. The simulator then prints the state of every page and exits. Rerun it with <code>-dead</code>. If it prints "All needed pages swapped out!" on every tick, then every process is waiting for a page that your pager never brings in, so the simulation cannot end. Your function evicted pages without requesting the needed ones, or it requested nothing. <b>Two runs with the same seed differ.</b> The policy uses something that is not repeatable, such as <code>rand()</code>, the time, or an uninitialized variable. <b>A score around 5 or more.</b> The eviction does not work well. Check that job 1 really updates the timestamps, and that job 3 chooses the smallest one. <b>The run ends, but it is slow.</b> <code>make check</code> gives each run 120 seconds. Look for a loop inside <code>pageit</code> that keeps searching when no victim exists.</p></div>
+    <details class="fold"><summary>Look deeper (ungraded). See what your policy does.</summary><div class="prose">
+      <p><code>-block</code> logs every time a process blocks and unblocks, and <code>-page</code> logs every pagein and pageout, and each log line has its tick. Follow one process, for example the process in slot 3.</p>
       <div class="code"><span class="ln">/tmp/test-lru -seed 1 -block -page 2&gt;&amp;1 | grep 'process= 3 ' | head -40</span></div>
-      <p>How long does it wait for each page? Does it wait for the same page over and over? The second pattern means that your policy evicts pages that come back soon. <code>-csv</code> writes the same events to <code>output.csv</code> and <code>pages.csv</code> in the current directory, for plotting. Run it from <code>/tmp</code>, so that the files stay out of your lab directory.</p>
+      <p>Check how long it waits for each page, and whether it waits for the same page again and again. If it does, your policy evicts pages that the process soon needs again. <code>-csv</code> writes the same events to <code>output.csv</code> and <code>pages.csv</code> in the current directory, for plotting. Run it from <code>/tmp</code>, so that these files are not created in your lab directory.</p>
     </div></details>
     <details class="fold"><summary>Stretch (ungraded). Replace LRU with clock.</summary><div class="prose">
-      <p>Copy your pager to <code>/tmp/pager-clock.c</code> and replace LRU with the <a href="../lectures/16-paging-policy.html#s3-2">clock algorithm of L16 §3.2</a>, treating the page each process needs on a tick as referenced. Build it the same way as <code>test-lru</code>, and compare its ratio with your LRU.</p>
+      <p>Copy your pager to <code>/tmp/pager-clock.c</code> and replace LRU with the <a href="../lectures/16-paging-policy.html#s3-2">clock algorithm of L16 §3.2</a>. In each tick, treat the page that each process needs as referenced. Build it the same way as <code>test-lru</code>, and compare its ratio with your LRU.</p>
     </div></details>
   </div>
 </section>
@@ -359,7 +359,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 5</div>
     <h2>make check, and reading a failure</h2>
-    <p class="ch-lede"><code>make check</code> runs the same checks that grading runs, in a fresh VM. Therefore, a pass on your laptop is a pass in grading.</p>
+    <p class="ch-lede">The goal of this step is to run <code>make check</code>, which runs the same checks that grading runs, in a fresh VM. If a check passes on your laptop, it also passes in grading.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -367,12 +367,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, run the checks.</b></p>
           <div class="code"><span class="ln">make check LAB=04-virtual-memory</span></div>
-          <p>It boots a fresh VM, compiles both files, runs touch once, and runs your pager on seeds 1 to 3. On our test machine, the whole run takes about 10 seconds.</p>
+          <p>This command boots a fresh VM, compiles both files, runs touch once, and runs your pager on seeds 1 to 3. On our test machine, the whole run takes about 10 seconds.</p>
         </li>
         <li>
           <p><b>Read the result.</b></p>
-          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Checks that the released files already pass, such as <code>boot</code>, earn no points. However, you lose points if one of them fails.</p>
-          <p>If every check passes, the last line ends with <code>status=pass passes=12 fails=0</code>. With the files as released, 6 checks pass and 6 fail. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. Each other check points to one step on this page, as the table below shows.</p>
+          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Some checks, such as <code>boot</code>, already pass with the released files. They earn no points, but you lose points if one of them fails.</p>
+          <p>If every check passes, the last line ends with <code>status=pass passes=12 fails=0</code>. With the files as released, 6 checks pass and 6 fail. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. For every other check, the table below shows which step on this page to go back to.</p>
         </li>
       </ol>
     </div>
@@ -394,7 +394,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       </table>
     </div>
     <div class="prose">
-      <p>Note that <code>report-present</code> passes as soon as <code>report.md</code> is not empty, and the file already holds the three questions. Therefore, this check passing does not mean your report is done.</p>
+      <p>The check <code>report-present</code> passes as soon as <code>report.md</code> is not empty. The released file already has the three questions in it, so this check passes even if you have not written any answer.</p>
     </div>
   </div>
 </section>
@@ -403,22 +403,22 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 6</div>
     <h2>The report</h2>
-    <p class="ch-lede"><code>submit/report.md</code> already holds three questions. Your answer replaces each <em>(your answer)</em> placeholder. Each item below tells you how to investigate, not what the answer is.</p>
+    <p class="ch-lede">The goal of this step is to answer the three questions in <code>submit/report.md</code>. Replace each <em>(your answer)</em> placeholder with your answer. Each item below tells you how to find the answer, but it does not give the answer.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>Question 1. "Paste your touch.c numbers. <code>malloc(64 MiB)</code> returned success, so why was <code>RSS_KB_BEFORE</code> so small? Go through the six steps of a page fault in Lecture 15 and say what each of your ~16,000 page faults did and which step it did not need. If the kernel later evicted one of these pages and your program touched it again, where would its contents come from?"</b></p>
-          <p>Paste your three numbers from Step 1, item 6. For "why so small", compare RSS just before and just after the loop, and read in <a href="../lectures/15-virtual-memory.html#s0-3">L15 §0.3</a> when a page first gets a frame. Then follow one of your pages through the six steps in <a href="../lectures/15-virtual-memory.html#s1-1">L15 §1.1</a>. At each step, ask what the kernel had to do for a heap page that your program had never written before. The second checkpoint at the end of <a href="../lectures/15-virtual-memory.html#q1">L15 Chapter 1</a> asks about the same kind of page. For the last part, <a href="../lectures/15-virtual-memory.html#s1-2">L15 §1.2</a> says where an evicted page is written, and which kinds of pages go there.</p>
+          <p>Paste your three numbers from Step 1, item 6. To explain why the number is so small, compare RSS just before and just after the loop, and read in <a href="../lectures/15-virtual-memory.html#s0-3">L15 §0.3</a> when a page first gets a frame. Then follow one of your pages through the six steps in <a href="../lectures/15-virtual-memory.html#s1-1">L15 §1.1</a>. At each step, ask what the kernel had to do for a heap page that your program had never written before. The second checkpoint at the end of <a href="../lectures/15-virtual-memory.html#q1">L15 Chapter 1</a> asks about the same kind of page. For the last part, <a href="../lectures/15-virtual-memory.html#s1-2">L15 §1.2</a> says where an evicted page is written, and which kinds of pages go there.</p>
         </li>
         <li>
           <p><b>Question 2. "pager-basic scores ~15, and your LRU should score well under 1.28. Explain where the orders of magnitude come from, and how you chose your eviction victim."</b></p>
-          <p>Put your three seeds and their average next to the baseline's three ratios from Step 2. Explain the gap from what pager-basic does with its processes and its frames, which you found in Step 2 item 5. Then describe how your pager chooses its victim.</p>
+          <p>List your ratios for the three seeds and their average next to the baseline's three ratios from Step 2. Explain the difference by what pager-basic does with its processes and its frames, which you found in Step 2 item 5. Then describe how your pager chooses its victim.</p>
         </li>
         <li>
           <p><b>Question 3. "LRU bets that the recent past predicts the near future. Using one of the five simulated program structures (or a pattern of your own construction), show an access pattern where LRU's bet loses, namely where the page it evicts is precisely the one needed next."</b></p>
-          <p>Pick a loop from the five program shapes in Step 2, or make one up. Write down the pages it references in order, and give LRU fewer frames than the loop has pages. Then simulate by hand, step by step, which page LRU evicts and which page the loop needs next. The simulator in <a href="../lectures/16-paging-policy.html#s1-2">L16 §1.2</a> accepts your own reference string and frame count, so you can check your hand simulation there.</p>
+          <p>Pick a loop from the five program shapes in Step 2, or make one up. Write down the pages it references in order, and give LRU fewer frames than the loop has pages. Then simulate by hand, step by step, which page LRU evicts and which page the loop needs next. You can check your hand simulation with the simulator in <a href="../lectures/16-paging-policy.html#s1-2">L16 §1.2</a>, which accepts your own reference string and number of frames.</p>
         </li>
       </ol>
     </div>
@@ -429,7 +429,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 7</div>
     <h2>Submit</h2>
-    <p class="ch-lede">We grade what is on GitHub at the deadline.</p>
+    <p class="ch-lede">The goal of this step is to put your three files on GitHub. We grade what is on GitHub at the deadline.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -437,7 +437,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, commit your three files, and push.</b></p>
           <div class="code"><span class="ln">git add labs/04-virtual-memory/submit/touch.c \</span><span class="ln">        labs/04-virtual-memory/submit/pager-lru.c \</span><span class="ln">        labs/04-virtual-memory/submit/report.md</span><span class="ln">git commit -m "Lab04"</span><span class="ln">git push</span></div>
-          <p>Add only these three files. The binaries stay in the VM's <code>/tmp</code>, and <code>check/</code> stays as it was released.</p>
+          <p>Add only these three files. Do not add the binaries, which are in the VM's <code>/tmp</code>, and do not change anything in <code>check/</code>.</p>
         </li>
         <li>
           <p><b>Open your repository on GitHub, and check the files.</b></p>

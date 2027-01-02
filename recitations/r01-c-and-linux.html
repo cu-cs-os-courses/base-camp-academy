@@ -42,8 +42,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 01 · Week 1</div>
-    <h1>Boot it, then <span class="accent">talk</span> to it</h1>
-    <p class="lede">In this recitation, you get the course VM running on your laptop. You also learn the C and shell skills that Lab00 and Lab01 need, namely strings as pointers, <code>argv</code>, compiler warnings that stop the build, pipes, redirection, and exit status.</p>
+    <h1>C and the Linux <span class="accent">command line</span></h1>
+    <p class="lede">In this recitation, you get the course VM running on your laptop. You also learn the C and shell skills that you need for Lab00 and Lab01. In C, these are strings as pointers, <code>argv</code>, and compiler warnings that stop the build. In the shell, these are pipes, redirection, and exit status.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap</div>
       <div><b>5–25</b>Worked example on strings and the shell</div>
@@ -58,7 +58,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <p class="rail-title">Contents</p>
     <a href="#before"><span class="n">0</span>Before you come</a>
     <a href="#a"><span class="n">1</span>Strings are pointers</a>
-    <a href="#b"><span class="n">2</span>Shell plumbing</a>
+    <a href="#b"><span class="n">2</span>Pipes and redirection</a>
     <a href="#hands"><span class="n">3</span>Lab00 help</a>
     <a href="#ticket"><span class="n">4</span>Exit ticket</a>
     <a href="#sheet"><span class="n">∎</span>Cheat sheet</a>
@@ -69,7 +69,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <nav>
         <a href="#before"><span class="n">0</span>Before you come</a>
         <a href="#a"><span class="n">1</span>Strings are pointers</a>
-        <a href="#b"><span class="n">2</span>Shell plumbing</a>
+        <a href="#b"><span class="n">2</span>Pipes and redirection</a>
         <a href="#hands"><span class="n">3</span>Lab00 help</a>
         <a href="#ticket"><span class="n">4</span>Exit ticket</a>
         <a href="#sheet"><span class="n">∎</span>Cheat sheet</a>
@@ -84,14 +84,14 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <div class="note note-warn">
       <span class="note-tag">Do this before Friday</span>
-      <p>The first image build takes <strong>30–60 minutes</strong>, so it cannot happen during the section. Therefore, follow Lab00 Parts 0–1 in advance. First, enter your GitHub username in the quiz GitHub Username on Canvas. Second, clone the course repository, accept the invitation to your private repository, and push to it. Third, in <code>env/</code>, run <code>make setup</code> and <code>make images</code>.</p>
+      <p>The first image build takes <strong>30–60 minutes</strong>, so there is no time for it during the section. Follow Steps 0 and 1 of the Lab00 tutorial before you come. First, enter your GitHub username in the quiz GitHub Username on Canvas. Second, clone the course repository, accept the invitation to your private repository, and push to it. Third, in <code>env/</code>, run <code>make setup</code> and <code>make images</code>.</p>
     </div>
     <ul class="check prose">
       <li>My course repository is cloned.</li>
       <li><code>make images</code> has finished without errors.</li>
       <li>I can open two terminals, one for the laptop (host) and one for the VM.</li>
     </ul>
-    <p class="prose">If the build is not finished when you arrive, start it immediately. It can run while your TA works through the example.</p>
+    <p class="prose">If you have not finished the build when you arrive, start it immediately, so that it runs while your TA works through the example.</p>
   </div>
 </section>
 
@@ -107,9 +107,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li><code>argv</code> is an array of <code>argc</code> pointers. Each pointer points to characters that end with a <code>'\0'</code> byte.</li>
-          <li><code>strlen</code> counts characters up to the <code>'\0'</code>. However, it does not count the <code>'\0'</code> itself.</li>
-          <li>The shell splits the command line into words. Quotes keep <code>"two words"</code> as one argument.</li>
+          <li><code>argv</code> is an array of <code>argc</code> pointers. Each pointer points to the first character of a string, and the string ends with a <code>'\0'</code> byte.</li>
+          <li><code>strlen</code> counts the characters before the <code>'\0'</code>. It does not count the <code>'\0'</code> itself.</li>
+          <li>The shell splits the command line into words at the spaces. The quotes keep <code>"two words"</code> together as one argument.</li>
         </ul>
       </div>
       <figure class="fig">
@@ -122,8 +122,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       </figure>
     </div>
     <div class="note note-key">
-      <span class="note-tag">The bug everybody writes once</span>
-      <p><code>char name[5]; strcpy(name, "hello");</code> writes six bytes, namely five letters plus <code>'\0'</code>, into five bytes. With <code>-Wall -Werror</code>, GCC refuses to compile it. Without the flags, it compiles and even prints <code>hello</code>, because undefined behavior often looks fine. If you build it with <code>-fsanitize=address -g</code> and run it again, AddressSanitizer names the line that overflowed. When a C program behaves strangely, try this first.</p>
+      <span class="note-tag">A common bug</span>
+      <p><code>char name[5]; strcpy(name, "hello");</code> writes six bytes into an array of five bytes, because the string has five letters plus <code>'\0'</code>. With <code>-Wall -Werror</code>, GCC refuses to compile it. Without the flags, it compiles and even prints <code>hello</code>, because a program with undefined behavior often seems to work. If you build it with <code>-fsanitize=address -g</code> and run it again, AddressSanitizer tells you which line wrote past the end of the array. When a C program behaves strangely, try this first.</p>
     </div>
   </div>
 </section>
@@ -131,12 +131,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <section class="chapter" id="b">
   <div class="ch-head">
     <div class="ch-no">Part 2 · follow along</div>
-    <h2>Shell plumbing</h2>
+    <h2>Pipes and redirection</h2>
   </div>
   <div class="sec">
     <div class="prose"><p>Run the commands below <strong>inside the VM</strong>, because <code>/proc</code> exists only on Linux.</p></div>
     <div class="code"><span class="ln">cat /proc/meminfo | head -3          <span class="c"># pipe: output of one → input of the next</span></span><span class="ln">grep MemFree /proc/meminfo           <span class="c"># kernel files read like text</span></span><span class="ln">ls /proc | wc -l                     <span class="c"># count entries</span></span><span class="ln">ls /nonexistent &gt; out.txt            <span class="c"># the error still shows: it is stderr</span></span><span class="ln">ls /nonexistent &gt; out.txt 2&gt;&amp;1       <span class="c"># both streams into the file</span></span><span class="ln">echo $?                              <span class="c"># exit status of the last command; 0 = success</span></span><span class="ln">man 3 strlen ; man 2 read            <span class="c"># 3 = C library, 2 = system calls</span></span></div>
-    <p class="prose small muted">Several keys are useful. Tab completes a name. Ctrl-C stops the running program. Ctrl-D ends input. <b>Ctrl-a x</b> quits the VM.</p>
+    <p class="prose small muted">These keys are useful in the shell. Tab completes a name. Ctrl-C stops the running program. Ctrl-D ends input. <b>Ctrl-a x</b> quits the VM.</p>
   </div>
 </section>
 
@@ -144,20 +144,20 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 3</div>
     <h2>Lab00 help</h2>
-    <p class="ch-lede">The second half of the hour is for your own Lab00 work. Your TA comes around to help. The first goal is to boot your VM.</p>
+    <p class="ch-lede">In the second half of the hour, you work on your own Lab00, and your TA comes around to help. The first goal is to boot your VM.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
-        <li><strong>Boot the VM.</strong> In <code>env/</code>, <code>make smoke</code> should pass. Then, start the VM with <code>make run</code>. Inside the VM, <code>cat /proc/version</code> should print a line that starts with <code>Linux version 6.6.87</code>. Leave the VM with Ctrl-a x.</li>
-        <li><strong>Work on Lab00 Part 2</strong>, and ask for help when you get stuck.</li>
+        <li><strong>Boot the VM.</strong> In <code>env/</code>, <code>make smoke</code> should pass. Then start the VM with <code>make run</code>. Inside the VM, <code>cat /proc/version</code> should print a line that starts with <code>Linux version 6.6.87</code>. Leave the VM with Ctrl-a x.</li>
+        <li><strong>Work on Lab00 from Step 2 on</strong>, and ask for help when you get stuck.</li>
       </ol>
-      <p>To edit on the laptop and run in the VM, share your <code>submit/</code> directory. Run the command below from your repository root.</p>
+      <p>You can edit your files on the laptop and run them in the VM if you share your <code>submit/</code> directory with the VM. To do this, run the command below from your repository root.</p>
     </div>
     <div class="code"><span class="ln">SHARE=$PWD/labs/00-getting-started/submit env/run.sh</span><span class="ln"><span class="c"># in the VM: your files are in /share</span></span><span class="ln">bash /share/observe.sh</span></div>
     <div class="note note-key">
       <span class="note-tag">How to ask a good question</span>
-      <p>Have the terminal open with the error on screen. Say what you ran, what you expected, what you saw instead, and what you already tried. TAs will point you to the right lecture section, manual page, or debugging step. However, they will not write your lab for you.</p>
+      <p>Keep the terminal open so that the TA can see the error. Say what you ran, what you expected, what you saw, and what you already tried. TAs will show you the right lecture section, manual page, or debugging step, but they will not write your lab for you.</p>
     </div>
   </div>
 </section>
@@ -174,11 +174,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">On a 64-bit machine, after <code>char *s = "hello";</code>, what is <code>sizeof(s)</code>?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is strlen(s), the number of characters.">5</button>
-          <button type="button" class="q-opt" data-why="That would be sizeof of a char array holding &quot;hello&quot; plus its '\0'.">6</button>
+          <button type="button" class="q-opt" data-why="5 is strlen(s), which is the number of characters.">5</button>
+          <button type="button" class="q-opt" data-why="6 would be the sizeof of a char array that holds &quot;hello&quot; plus its '\0'.">6</button>
           <button type="button" class="q-opt" data-ok>8</button>
         </div>
-        <div class="q-fb ok">Right. s is a pointer, and pointers are 8 bytes on a 64-bit machine. sizeof measures the variable, not the string it points to.</div>
+        <div class="q-fb ok">Right. s is a pointer, and pointers are 8 bytes on a 64-bit machine. sizeof gives the size of the variable s and not the size of the string it points to.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -187,11 +187,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">What does <code>./prog &gt; out.txt 2&gt;&amp;1</code> do?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is only the first half. Then, 2>&1 sends stderr to the same place.">Sends standard output to out.txt, while errors still go to the screen.</button>
+          <button type="button" class="q-opt" data-why="This is only what the first half does. After that, 2>&1 sends stderr to the same file.">Sends standard output to out.txt, while errors still go to the screen.</button>
           <button type="button" class="q-opt" data-ok>Sends both standard output and standard error into out.txt.</button>
           <button type="button" class="q-opt" data-why="2>&1 redirects stream 2 (stderr) to wherever stream 1 goes. It does not create a file named 1.">Writes errors to a file named 1.</button>
         </div>
-        <div class="q-fb ok">Right. File descriptor 1 is stdout, and 2 is stderr. 2&gt;&amp;1 points 2 to where 1 already points.</div>
+        <div class="q-fb ok">Right. File descriptor 1 is stdout, and 2 is stderr. The first half sends 1 to out.txt, and then 2&gt;&amp;1 sends 2 to the same place as 1.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -207,9 +207,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <div class="table-wrap">
       <table class="cs">
         <tbody>
-          <tr><td>gcc -Wall -Werror -o p p.c</td><td>Compile with all common warnings, treated as errors. Every lab builds this way.</td></tr>
-          <tr><td>gcc -fsanitize=address -g …</td><td>Catch buffer overflows and use-after-free at run time, with line numbers.</td></tr>
-          <tr><td>a | b</td><td>Pipe. a's standard output becomes b's standard input.</td></tr>
+          <tr><td>gcc -Wall -Werror -o p p.c</td><td>Compile with the common warnings turned on, and treat every warning as an error. Every lab builds this way.</td></tr>
+          <tr><td>gcc -fsanitize=address -g …</td><td>Find buffer overflows and use-after-free at run time, and show the line numbers.</td></tr>
+          <tr><td>a | b</td><td>Pipe. The standard output of a becomes the standard input of b.</td></tr>
           <tr><td>&lt; f &nbsp; &gt; f &nbsp; &gt;&gt; f</td><td>Read stdin from f / write stdout to f / append to f.</td></tr>
           <tr><td>2&gt; f &nbsp; 2&gt;&amp;1</td><td>Redirect stderr to f / merge stderr into stdout.</td></tr>
           <tr><td>echo $?</td><td>Exit status of the last command, where 0 means success.</td></tr>

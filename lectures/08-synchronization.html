@@ -79,8 +79,8 @@
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 08 · Interactive notes</div>
-    <h1>One at a <span class="accent">time</span>, please</h1>
-    <p class="lede">Lecture 05 shows that interleaved threads can corrupt shared data. In this lecture, we state the problem precisely as the critical-section problem, with three requirements that any solution must meet. Then we try three kinds of solutions, namely turning interrupts off, software algorithms, and atomic hardware instructions. The last kind works. However, it spins, and this problem leads to Lecture 09.</p>
+    <h1>Protecting <span class="accent">shared</span> data</h1>
+    <p class="lede">In Lecture 05, you saw that threads can corrupt shared data when their instructions are interleaved. In this lecture, we define this as the critical-section problem, with three requirements that any solution must meet. We then look at three kinds of solutions, which are disabling interrupts, software algorithms, and atomic hardware instructions. The atomic instructions work, but a waiting process keeps using the CPU while it waits. Lecture 09 solves this problem.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">threads, interleavings, races</span><span>from Lecture 05, and preemption from Lecture 06.</span>
     </div>
@@ -119,16 +119,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Why synchronize</h2>
-    <p class="ch-lede">Concurrency and parallelism both let two pieces of code access the same data at the same time.</p>
+    <p class="ch-lede">With both concurrency and parallelism, two pieces of code may access the same data at the same time, and this can make the data wrong.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>Recall Lecture 05</h3>
     <div class="prose">
       <ul>
-        <li><strong>Concurrency</strong> on one core means the scheduler interleaves threads to give the appearance of simultaneous execution. The scheduler can preempt a thread at any point (Lecture 06).</li>
-        <li><strong>Parallelism</strong> on several cores means truly simultaneous execution. It has the same problem, and more ways to trigger it.</li>
-        <li>Processes, threads, and the OS kernel itself all run concurrently. <strong>Concurrent access to shared data can leave it inconsistent.</strong> Sometimes the inconsistency is tolerable, and sometimes it is fatal.</li>
+        <li><strong>Concurrency</strong> on one core means the scheduler switches between threads so quickly that they seem to run at the same time. The scheduler can preempt a thread at any point (Lecture 06), even in the middle of updating shared data.</li>
+        <li><strong>Parallelism</strong> on several cores means the threads really run at the same time. The same problem exists here, and it can happen in more ways because no preemption is needed.</li>
+        <li>Processes, threads, and the OS kernel itself all run concurrently. <strong>Concurrent access to shared data can leave it inconsistent.</strong> Some programs can tolerate inconsistent data, but in other programs it is a fatal error.</li>
       </ul>
     </div>
   </div>
@@ -137,16 +137,16 @@
     <h3><span class="sec-no">0.2</span>A race inside the kernel</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Processes P0 and P1 both call <code>fork()</code>. The kernel assigns child PIDs from a variable, <code>next_available_pid</code>. Each fork reads the variable, uses it, and then increments it.</p>
-        <p>If both forks read the variable before either one increments it, the same PID is assigned to two different processes. Unless a mechanism prevents P0 and P1 from racing on <code>next_available_pid</code>, the result depends on timing. This is a <strong>race condition</strong>.</p>
+        <p>Processes P0 and P1 both call <code>fork()</code>. The kernel keeps the next free PID in a variable, <code>next_available_pid</code>. Each fork reads this variable, gives the value to the child as its PID, and then increments the variable.</p>
+        <p>If both forks read the variable before either one increments it, two different processes get the same PID. Whether this happens depends on the timing of P0 and P1, unless some mechanism prevents them from using <code>next_available_pid</code> at the same time. When the result depends on timing in this way, we call it a <strong>race condition</strong>.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 400 230" width="380" role="img" aria-label="P0 and P1 each call fork; both read next_available_pid = 2615; both children get pid 2615">
+          <svg class="dia" viewBox="0 0 400 230" width="380" role="img" aria-label="P0 and P1 each call fork, both read next_available_pid = 2615, and both children get pid 2615">
             <g id="pid-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.1</span>Two forks, one PID (after Silberschatz Fig. 6.2).</figcaption>
+        <figcaption><span class="fno">Fig. 0.1</span>Two calls to fork() return the same PID (after Silberschatz Fig. 6.2).</figcaption>
       </figure>
     </div>
   </div>
@@ -162,7 +162,7 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>The critical-section problem</h2>
-    <p class="ch-lede">We identify the code that accesses shared data, and then require that only one process runs it at a time.</p>
+    <p class="ch-lede">To prevent a race condition, we find the code that accesses shared data, and let only one process run this code at a time.</p>
   </div>
 
   <div class="sec" id="s1-1">
@@ -170,9 +170,9 @@
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>Keeping data consistent requires mechanisms that <strong>order</strong> cooperating processes or threads, so that no two use a shared resource at the same time. The resource can be a variable, a table, a file, and so on.</li>
+          <li>To keep data consistent, we need a mechanism that puts cooperating processes or threads in <strong>order</strong>, so that no two of them use a shared resource at the same time. The resource can be a variable, a table, a file, and so on.</li>
           <li>The part of a program that accesses the shared resource is its <strong>critical section</strong>.</li>
-          <li>A process asks for permission in an <strong>entry section</strong> and then runs the critical section. The critical section may be followed by an <strong>exit section</strong>. Then the process runs the <strong>remainder section</strong>.</li>
+          <li>Before the critical section, a process runs an <strong>entry section</strong>, where it asks for permission to enter. After the critical section, it may run an <strong>exit section</strong>, which lets another process enter. The rest of the code is the <strong>remainder section</strong>.</li>
         </ul>
       </div>
       <div>
@@ -185,7 +185,7 @@
   <div class="sec" id="s1-2">
     <h3><span class="sec-no">1.2</span>An example</h3>
     <div class="prose">
-      <p>Two processes each read values and keep a running average in the shared variables <code>data</code>, <code>count</code>, and <code>avg</code>. The whole <code>add_new_value</code> function is a critical section. If P2 runs <code>count++</code> between P1's <code>data[count] = v</code> and P1's <code>count++</code>, a slot is skipped. As a result, the average is computed from the wrong count.</p>
+      <p>Two processes each read values and keep a running average in the shared variables <code>data</code>, <code>count</code>, and <code>avg</code>. The whole <code>add_new_value</code> function is a critical section, because all of its lines use these variables. Suppose that P2 runs <code>count++</code> between P1's <code>data[count] = v</code> and P1's <code>count++</code>. Then the count goes up by two after P1 writes one value, so a slot is skipped and the average is computed from the wrong count.</p>
     </div>
     <div class="code" style="max-width:520px"><span class="ln"><span class="kw">while</span> (true) {                 <span class="c">// each of Process 1 and Process 2</span></span><span class="ln">    v = get_value();</span><span class="ln">    add_new_value(v);</span><span class="ln">}</span><span class="ln">add_new_value(v) {</span><span class="ln cs">    <span class="kw">int</span> sum = avg*count + v;</span><span class="ln cs">    data[count] = v;</span><span class="ln cs">    count++;</span><span class="ln cs">    avg = sum/count;</span><span class="ln">}</span></div>
   </div>
@@ -194,10 +194,10 @@
     <h3><span class="sec-no">1.3</span>Three requirements</h3>
     <div class="opts3">
       <div><span class="tag">Mutual exclusion</span>If P<sub>i</sub> is in its critical section, no other process is in its critical section.</div>
-      <div><span class="tag">Progress</span>If no process is in the critical section and some processes want to enter, the choice of which process enters next cannot be postponed forever. Only the processes that want to enter take part in this choice. <em>In other words, there is no deadlock. Either Alice or Bob gets in.</em></div>
-      <div><span class="tag">Bounded waiting</span>After P<sub>i</sub> asks to enter, the others may enter only a bounded number of times before P<sub>i</sub> does. <em>In other words, there is no starvation. It is not always Alice.</em></div>
+      <div><span class="tag">Progress</span>If no process is in the critical section and some processes want to enter, the choice of which process enters next cannot be postponed forever. Only the processes that want to enter take part in this choice. <em>This means that there is no deadlock. Either Alice or Bob gets in.</em></div>
+      <div><span class="tag">Bounded waiting</span>After P<sub>i</sub> asks to enter, there is a limit on how many times the others may enter before P<sub>i</sub> does. <em>This means that there is no starvation. It is not always Alice.</em></div>
     </div>
-    <p class="prose">We assume that every process runs at a nonzero speed. However, we assume nothing about their relative speeds. Therefore, a solution has to work under every interleaving.</p>
+    <p class="prose">We assume that every process runs at a nonzero speed, but we do not know which process is faster. Therefore, a solution has to work for every possible interleaving.</p>
   </div>
 
   <div class="ch-nav">
@@ -211,16 +211,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>The producer–consumer problem</h2>
-    <p class="ch-lede">This problem is the running example for this lecture and the next three.</p>
+    <p class="ch-lede">We use this problem as the example in this lecture and the next three.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>A shared buffer</h3>
     <div class="prose">
-      <p>A producer puts new items into a buffer, and a consumer takes them out. The problem has two variations.</p>
+      <p>A producer puts new items into a buffer, and a consumer takes them out. There are two versions of the problem.</p>
       <ul>
-        <li><strong>Unbounded buffer.</strong> It has no practical limit on size. The producer never waits, and the consumer waits when the buffer is empty.</li>
-        <li><strong>Bounded buffer.</strong> It has a fixed size. The producer waits when the buffer is full, and the consumer waits when it is empty.</li>
+        <li><strong>Unbounded buffer.</strong> The buffer has no practical limit on its size, so the producer never waits. The consumer waits when the buffer is empty.</li>
+        <li><strong>Bounded buffer.</strong> The buffer has a fixed size, so the producer has to wait when the buffer is full. The consumer waits when it is empty.</li>
       </ul>
     </div>
     <div class="pair">
@@ -237,13 +237,13 @@
       <div class="widget-body" style="padding-top:26px;padding-bottom:26px"><div class="ring" id="bb-ring"></div></div>
       <div class="readout" id="bb-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only"><code>in</code> and <code>out</code> wrap around modulo MAX. <code>counter</code> holds the number of full slots, and both processes update it.</p>
+    <p class="small muted prose read-only"><code>in</code> is the next slot to write and <code>out</code> is the next slot to read. After the last slot, both go back to slot 0 because of the modulo MAX. <code>counter</code> is the number of full slots, and both processes update it.</p>
   </div>
 
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>The race on <code>counter</code></h3>
     <div class="prose">
-      <p><code>counter++</code> and <code>counter--</code> each consist of three machine instructions, namely load into a register, add or subtract, and store back. Start at <code>counter = 5</code>, with one produce and one consume. The correct result is 5. Pick the order in which the instructions run.</p>
+      <p><code>counter++</code> and <code>counter--</code> each take three machine instructions. The CPU loads the value into a register, adds or subtracts 1, and stores the result back. Suppose that <code>counter = 5</code>, and the producer adds one item while the consumer removes one. The correct result is 5. In the widget, you choose the order in which the instructions run.</p>
     </div>
     <div class="widget" id="rc-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Interleave <code>counter++</code> and <code>counter--</code></span><button class="w-reset" type="button" id="rc-reset">Reset</button></div>
@@ -263,7 +263,7 @@
       </div>
       <div class="readout" id="rc-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The "with a lock" and "CAS loop" versions preview §3.3. In the lock version, a blocked <code>acquire</code> cannot be picked.</p>
+    <p class="small muted prose read-only">The "with a lock" and "CAS loop" versions use the solutions from §3.3 and §3.4, which you have not seen yet. In the lock version, you cannot choose a process that is waiting in <code>acquire</code>.</p>
   </div>
 
   <div class="sec" id="q0">
@@ -272,11 +272,11 @@
       <div class="quiz-body">
         <div class="q-text">counter starts at 5. One <code>counter++</code> and one <code>counter--</code> run concurrently with no protection. Which final values are possible?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="5 is the correct answer, but it is not the only possible one.">Only 5</button>
-          <button type="button" class="q-opt" data-why="5 is also possible, whenever one update finishes before the other one loads.">4 or 6</button>
+          <button type="button" class="q-opt" data-why="5 is the correct result, but other results are possible when the two updates overlap.">Only 5</button>
+          <button type="button" class="q-opt" data-why="5 is also possible. You get it when one update finishes before the other one loads the value.">4 or 6</button>
           <button type="button" class="q-opt" data-ok>4, 5, or 6</button>
         </div>
-        <div class="q-fb ok">Right. The last store wins. If the two updates overlap, the result is 4 when the consumer stores last, and 6 when the producer stores last.</div>
+        <div class="q-fb ok">Right. If the two updates overlap, the later store overwrites the earlier one. The result is 4 when the consumer stores last, and 6 when the producer stores last.</div>
         <div class="q-fb no">Not quite. Look at the histogram in §2.2.</div>
       </div>
     </div>
@@ -293,20 +293,20 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Solutions</h2>
-    <p class="ch-lede">We make three attempts, namely stopping the clock, working around it in software, and getting help from the hardware.</p>
+    <p class="ch-lede">We look at three kinds of solutions. The first disables interrupts, the second uses only software, and the third uses special hardware instructions.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Solution 1, disable interrupts</h3>
     <div class="two-up">
       <div class="prose">
-        <p>If nothing can interrupt the process while it is in its critical section, the scheduler cannot preempt it there. Therefore, the process disables all interrupts before it enters and enables them on exit.</p>
-        <p>Does it work?</p>
+        <p>The scheduler can preempt a process only when an interrupt occurs. Therefore, in this solution, a process disables all interrupts before it enters its critical section and enables them again when it exits.</p>
+        <p>This solution has four problems.</p>
         <ul>
-          <li>What if the critical section runs for an hour? With interrupts off, there are no timer interrupts and no I/O completions. Therefore, every other process is blocked.</li>
-          <li>Can a process starve? Yes, because nothing bounds how often the others get in first.</li>
-          <li>What if there are two CPUs? Disabling interrupts on one core does not stop the other core. As such, <strong>it gives no mutual exclusion on a multiprocessor</strong>.</li>
-          <li>Further, a user program cannot do it at all, because disabling interrupts is a privileged instruction (Lecture 02). Kernels use it only for short sections on one core.</li>
+          <li>If the critical section runs for an hour, every other process is blocked for an hour, because there are no timer interrupts and no I/O completions while interrupts are off.</li>
+          <li>A process can starve, because there is no limit on how many times the others enter first.</li>
+          <li>With two CPUs, disabling interrupts on one core does not stop a process on the other core, which can enter its critical section at the same time. Therefore, <strong>it gives no mutual exclusion on a multiprocessor</strong>.</li>
+          <li>A user program cannot use this solution, because disabling interrupts is a privileged instruction (Lecture 02). Only kernels use it, and only for short sections on one core.</li>
         </ul>
       </div>
       <div class="code"><span class="ln"><span class="c">// Producer</span></span><span class="ln">...</span><span class="ln">in = (in + 1) % MAX;</span><span class="ln ent">disableInterrupts();</span><span class="ln cs">counter++;</span><span class="ln ext">enableInterrupts();</span><span class="ln"> </span><span class="ln"><span class="c">// Consumer</span></span><span class="ln">...</span><span class="ln">out = (out + 1) % MAX;</span><span class="ln ent">disableInterrupts();</span><span class="ln cs">counter--;</span><span class="ln ext">enableInterrupts();</span><span class="ln">consume(next_consumed);</span></div>
@@ -316,18 +316,18 @@
   <div class="sec" id="s3-2">
     <h3><span class="sec-no">3.2</span>Solution 2, software only</h3>
     <div class="prose">
-      <p>The first try is a shared <code>boolean lock = FALSE</code>. A process waits while the lock is set and then sets it, with <code>while (lock); lock = TRUE;</code>. However, both processes can see <code>lock == FALSE</code> if a context switch happens just before <code>lock = TRUE</code>. Then both enter.</p>
-      <p><strong>Peterson's solution</strong> uses two shared variables. <code>boolean flag[2]</code> indicates which process is ready to enter, and <code>int turn</code> indicates whose turn it is. Process i runs the code below, where j is the other process.</p>
+      <p>A simple idea is to use a shared variable <code>boolean lock = FALSE</code>. A process waits while the lock is TRUE and then sets it to TRUE, with <code>while (lock); lock = TRUE;</code>. This does not work. If a context switch happens just before <code>lock = TRUE</code>, the other process also sees <code>lock == FALSE</code>, and both enter.</p>
+      <p><strong>Peterson's solution</strong> uses two shared variables. <code>boolean flag[2]</code> records which processes want to enter, and <code>int turn</code> records whose turn it is. Process i runs the code below, where j is the other process.</p>
     </div>
     <div class="code" style="max-width:520px"><span class="ln ent">flag[i] = TRUE;                <span class="c">// I want in</span></span><span class="ln ent">turn = j;                      <span class="c">// but you go first</span></span><span class="ln ent"><span class="kw">while</span> (flag[j] &amp;&amp; turn == j);  <span class="c">// wait: you want in, your turn</span></span><span class="ln cs">    <i>critical section</i></span><span class="ln ext">flag[i] = FALSE;</span></div>
     <div class="prose" style="margin-top:1em">
       <ul>
-        <li><strong>Mutual exclusion.</strong> P<sub>i</sub> enters only if <code>flag[j] == FALSE</code> or <code>turn == i</code>. If both are ready, only one process can pass, because <code>turn</code> is a single variable and holds the value that was written <em>last</em>.</li>
-        <li><strong>Progress</strong> and <strong>bounded waiting</strong> also hold, because a waiting process enters after the other process enters at most once.</li>
-        <li>However, it works for <strong>two processes only</strong>.</li>
+        <li><strong>Mutual exclusion.</strong> P<sub>i</sub> enters only if <code>flag[j] == FALSE</code> or <code>turn == i</code>. If both want to enter, both write <code>turn</code>, and it keeps only the value that was written <em>last</em>. It is then the turn of only one process, so only one process can enter.</li>
+        <li><strong>Progress</strong> and <strong>bounded waiting</strong> also hold. While a process waits, the other process can enter at most once, and then the waiting process enters.</li>
+        <li>The limitation is that it works for <strong>two processes only</strong>.</li>
       </ul>
     </div>
-    <p class="prose">Instead of arguing each case by hand, we let the page check them. The checker explores <em>every</em> reachable state of two processes that run a protocol, and then tests the three requirements.</p>
+    <p class="prose">It is easy to miss a case when you check such an algorithm by hand, so you can use the widget below. It tries <em>every</em> state that two processes can reach when they run a protocol, and tests the three requirements.</p>
     <div class="widget" id="mc-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">A model checker for two-process protocols</span><button class="w-reset" type="button" id="mc-reset">Reset</button></div>
       <div class="controls">
@@ -351,10 +351,10 @@
       </div>
       <div class="readout" id="mc-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Each line of code is one atomic step. A process in its remainder section may stay there forever. Therefore, if a process waits on another process that sits in its remainder section, progress is violated. "Run P0/P1 here" cuts the trace at the current step and adds your own move.</p>
+    <p class="small muted prose read-only">Each line of code is one atomic step. A process may stay in its remainder section forever. Therefore, a protocol violates progress if a process has to wait for another process that is in its remainder section. "Run P0/P1 here" removes the steps after the current one and adds your own step.</p>
     <div class="note note-honest">
       <span class="note-tag">On real hardware</span>
-      <p>Peterson's proof assumes that each load and store happens in program order. However, modern CPUs and compilers reorder independent memory operations. As a result, the solution breaks unless you add memory barriers. This is one more reason to rely on the hardware instructions below.</p>
+      <p>Peterson's solution is correct only if each load and store happens in the order written in the program. Modern CPUs and compilers may reorder independent memory operations, so the solution fails unless you add memory barriers, which prevent this reordering. This is one more reason to use the hardware instructions below.</p>
     </div>
   </div>
 
@@ -365,10 +365,10 @@
         <div class="q-text">Both processes set their flags. Then P0 runs <code>turn = 1</code>, and after that P1 runs <code>turn = 0</code>. Who enters the critical section?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>P0. Since turn is now 0, P1 waits on <code>flag[0] &amp;&amp; turn == 0</code>, and P0 passes</button>
-          <button type="button" class="q-opt" data-why="P1 wrote turn last, so it gave the turn away to P0.">P1</button>
-          <button type="button" class="q-opt" data-why="Exactly one of the two while conditions is false, because turn has only one value.">Neither. They deadlock</button>
+          <button type="button" class="q-opt" data-why="P1 wrote turn last and set it to 0, so it is now the turn of P0.">P1</button>
+          <button type="button" class="q-opt" data-why="turn has only one value, so exactly one of the two while conditions is false, and that process enters.">Neither. They deadlock</button>
         </div>
-        <div class="q-fb ok">Right. The process that wrote <code>turn</code> last gives way, and it is the one that waits.</div>
+        <div class="q-fb ok">Right. Each process sets <code>turn</code> to the other one, so the process that writes it last is the one that waits.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -377,7 +377,7 @@
   <div class="sec" id="s3-3">
     <h3><span class="sec-no">3.3</span>Solution 3, hardware support</h3>
     <div class="prose">
-      <p>Hardware provides instructions that <strong>test and modify</strong> a word, or <strong>swap</strong> the contents of two words, <strong>atomically</strong>. In other words, each instruction runs as one uninterruptible step, even with respect to other cores.</p>
+      <p>The simple lock in §3.2 failed because testing the lock and setting it were two steps. The hardware provides instructions that <strong>test and modify</strong> a word, or <strong>swap</strong> the contents of two words, <strong>atomically</strong>. This means that the whole instruction runs as one step, and neither an interrupt nor another core can come in the middle.</p>
     </div>
     <div class="pair">
       <div>
@@ -392,13 +392,13 @@
       </div>
     </div>
     <div class="note note-warn">
-      <span class="note-tag">Mind the semicolon</span>
+      <span class="note-tag">Do not forget the semicolon</span>
       <p>In <code>while (compare_and_swap(&amp;lock, 0, 1) != 0)</code>, the <code>;</code> is the empty body of the loop. If you leave it out, the next statement, <code>counter++</code>, becomes the body. Then it runs only when the lock is <em>not</em> acquired, and never by the process that holds it.</p>
     </div>
     <div class="prose">
       <ul>
-        <li>Try "test_and_set" in the model checker. Mutual exclusion and progress hold. However, <strong>bounded waiting does not</strong>. Nothing orders the waiters, so one process can lose the race every time. The textbook gives a longer TAS algorithm that adds bounded waiting.</li>
-        <li>These instructions are building blocks. <strong>Atomic variables</strong> provide atomic updates on integers and booleans. For example, <code>increment()</code> is a CAS loop. It reads the value and then tries to swap in value + 1. If another thread changed the value in between, it retries. To see every interleaving end at 5, try "CAS loop" in §2.2.</li>
+        <li>Try "test_and_set" in the model checker. Mutual exclusion and progress hold, but <strong>bounded waiting does not</strong>. The waiting processes are not in any order, so one process may fail to get the lock every time. The textbook gives a longer test-and-set (TAS) algorithm that adds bounded waiting.</li>
+        <li>We can build other tools from these instructions. An <strong>atomic variable</strong> is an integer or a boolean with atomic updates. For example, <code>increment()</code> below uses compare-and-swap (CAS) in a loop. It reads the value and then tries to replace it with value + 1. If another thread has changed the value in between, the CAS fails and the loop tries again. Choose "CAS loop" in §2.2, and you will see that every interleaving ends at 5.</li>
       </ul>
     </div>
     <div class="code" style="max-width:520px"><span class="ln"><span class="kw">void</span> increment(atomic_int *v) {</span><span class="ln">    <span class="kw">int</span> temp;</span><span class="ln">    <span class="kw">do</span> {</span><span class="ln">        temp = *v;</span><span class="ln">    } <span class="kw">while</span> (temp != compare_and_swap(v, temp, temp + 1));</span><span class="ln">}</span></div>
@@ -408,14 +408,14 @@
     <h3><span class="sec-no">3.4</span>Mutex locks and spinlocks</h3>
     <div class="two-up">
       <div class="prose">
-        <p>We wrap the instruction in two functions. <code>acquire(&amp;lock)</code> gets the lock without interruption, and <code>release(&amp;lock)</code> gives it back. Then the producer and consumer simply become <code>acquire(&amp;lock); counter++; release(&amp;lock);</code>.</p>
-        <p>However, this lock still <strong>busy-waits</strong>. A process that cannot get the lock keeps looping and consumes CPU time. Such a lock is called a <strong>spinlock</strong>. On a multiprocessor, spinning is acceptable for very short waits, because it avoids a context switch. In contrast, on one core, spinning wastes the rest of the spinner's quantum, because the lock holder cannot run and release the lock until the quantum ends.</p>
+        <p>A program does not need to use the atomic instruction directly. We put it into two functions, where <code>acquire(&amp;lock)</code> gets the lock atomically and <code>release(&amp;lock)</code> gives it back. The producer then runs <code>acquire(&amp;lock); counter++; release(&amp;lock);</code>, and the consumer does the same with its own update.</p>
+        <p>However, a process that cannot get this lock keeps looping, and uses CPU time while it waits. This is called <strong>busy waiting</strong>, and such a lock is called a <strong>spinlock</strong>. On a multiprocessor, spinning is acceptable for very short waits, because it avoids a context switch. On one core, the process that holds the lock cannot run while another process spins. The spinning process therefore wastes the rest of its quantum.</p>
       </div>
       <div class="code"><span class="ln"><span class="kw">void</span> acquire(<span class="kw">boolean</span> *lock) {</span><span class="ln">    <span class="kw">while</span> (test_and_set(lock));</span><span class="ln">}</span><span class="ln"><span class="kw">void</span> release(<span class="kw">boolean</span> *lock) {</span><span class="ln">    *lock = false;</span><span class="ln">}</span></div>
     </div>
     <div class="note note-lab">
       <span class="note-tag">In the lab</span>
-      <p>In Basecamp 3, Part 1, <code>race.c</code> runs four threads of 2,000,000 increments on one counter, first without protection and then under a mutex. You measure how many increments are lost and how much time the lock costs.</p>
+      <p>In Basecamp 3, Part 1, <code>race.c</code> runs four threads, and each one increments the same counter 2,000,000 times. The threads first run without protection and then with a mutex. You measure how many increments are lost, and how much longer the program takes with the lock.</p>
     </div>
   </div>
 
@@ -425,11 +425,11 @@
       <div class="quiz-body">
         <div class="q-text">Why does disabling interrupts fail to protect <code>counter</code> on a dual-core machine?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The instruction works. However, it affects only one core.">Interrupts cannot be disabled on multicore CPUs.</button>
+          <button type="button" class="q-opt" data-why="Each core can disable its interrupts, but this affects only that core.">Interrupts cannot be disabled on multicore CPUs.</button>
           <button type="button" class="q-opt" data-ok>It stops preemption only on the local core. A thread on the other core can run <code>counter--</code> at the same time.</button>
-          <button type="button" class="q-opt" data-why="The timer matters for preemption, but the real problem is true parallelism.">The timer interrupt still fires.</button>
+          <button type="button" class="q-opt" data-why="The timer interrupt matters only for preemption on one core. Here, the problem is that the other core runs at the same time.">The timer interrupt still fires.</button>
         </div>
-        <div class="q-fb ok">Right. With true parallelism, there is no interleaving to prevent, because both threads run at once.</div>
+        <div class="q-fb ok">Right. Both threads run at the same time on different cores, so preventing preemption does not help.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -437,13 +437,13 @@
 
   <div class="sec" id="q3">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Which requirement?</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Taking turns</span></div>
       <div class="quiz-body">
         <div class="q-text">"Take turns" (<code>while (turn != i);</code> … <code>turn = j;</code>) guarantees mutual exclusion. Which requirement does it violate?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Only one process can have turn == its own id at a time.">Mutual exclusion</button>
+          <button type="button" class="q-opt" data-why="turn has only one value, so it can be the turn of only one process at a time. Mutual exclusion holds.">Mutual exclusion</button>
           <button type="button" class="q-opt" data-ok>Progress. If P1 stays in its remainder section, P0 can never enter twice in a row</button>
-          <button type="button" class="q-opt" data-why="Strict alternation bounds the waiting at one entry by the other process.">Only bounded waiting</button>
+          <button type="button" class="q-opt" data-why="The two processes alternate, so the other process can enter at most once while you wait. Bounded waiting holds.">Only bounded waiting</button>
         </div>
         <div class="q-fb ok">Right. Load "take turns" in the model checker to see the trace.</div>
         <div class="q-fb no">Not quite. Check it in the model checker.</div>
@@ -462,16 +462,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Busy waiting</h2>
-    <p class="ch-lede">Instead of spinning, a process can go to sleep and be woken up. However, this is harder than it sounds.</p>
+    <p class="ch-lede">A process that has to wait can sleep until another process wakes it up, so it does not use the CPU while it waits. In this chapter, you will see why a simple version of this idea fails.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>sleep and wakeup</h3>
     <div class="prose">
-      <p>Two things spin in the bounded buffer, namely the lock, and the <code>while (counter == MAX);</code> and <code>while (counter == 0);</code> loops. For the loops, we need a way to pause a process until there is work to do. The two calls below provide it.</p>
+      <p>The bounded buffer has busy waiting in two places. One is the lock, and the other is the loops <code>while (counter == MAX);</code> and <code>while (counter == 0);</code>. To remove the loops, we need a way to stop a process until it has work to do. The two calls below do this.</p>
       <ul>
         <li><code>sleep()</code> blocks the calling process.</li>
-        <li><code>wakeup(pid)</code> wakes process pid. It has <strong>no effect</strong> if pid is not sleeping.</li>
+        <li><code>wakeup(pid)</code> wakes process pid. If pid is not sleeping, the call has <strong>no effect</strong>.</li>
       </ul>
     </div>
     <div class="pair">
@@ -483,10 +483,10 @@
   <div class="sec" id="s4-2">
     <h3><span class="sec-no">4.2</span>The lost wakeup</h3>
     <div class="prose">
-      <p>The waiting loops are gone. However, two problems remain. First, the mutex still spins. Second, the check <code>if (counter == 0)</code> and the <code>sleep()</code> are two separate steps. Therefore, a wakeup can arrive between them and be lost. Step through it with MAX = 4.</p>
+      <p>The waiting loops are gone, but two problems remain. First, the mutex still spins. Second, the check <code>if (counter == 0)</code> and the <code>sleep()</code> are two separate steps. If a wakeup arrives between them, the process is not sleeping yet, so the wakeup is lost. The widget shows this case with MAX = 4.</p>
     </div>
     <div class="widget" id="lw-w">
-      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">Both processes asleep, forever</span><button class="w-reset" type="button" id="lw-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">How both processes end up asleep</span><button class="w-reset" type="button" id="lw-reset">Reset</button></div>
       <div class="controls">
         <button type="button" class="btn" id="lw-prev">‹ Back</button>
         <button type="button" class="btn primary" id="lw-next">Next ›</button>
@@ -503,17 +503,17 @@
     </div>
     <div class="note note-key">
       <span class="note-tag">The fix, next lecture</span>
-      <p>We need a mechanism with two properties. First, it <strong>counts</strong> the <code>sleep()</code> and <code>wakeup()</code> calls, so that a wakeup sent too early is saved rather than lost. Second, it makes checking and sleeping one atomic step. This mechanism is the <strong>semaphore</strong> (Lecture 09).</p>
+      <p>We need a mechanism that does two things. First, it <strong>counts</strong> the <code>sleep()</code> and <code>wakeup()</code> calls, so that a wakeup sent too early is saved for later. Second, it makes checking and sleeping one atomic step. This mechanism is the <strong>semaphore</strong> (Lecture 09).</p>
     </div>
   </div>
 
   <div class="sec" id="s4-3">
-    <h3><span class="sec-no">4.3</span>Signals race too</h3>
+    <h3><span class="sec-no">4.3</span>Race conditions between signals</h3>
     <div class="prose">
       <ul>
-        <li>A handler that processes signal S1 can be interrupted by another signal S2 (see the reentrancy example in Lecture 05, §4.2).</li>
-        <li>The fix is to <strong>block</strong> other signals while one signal is handled, with <code>sigprocmask()</code>. A blocked signal becomes <strong>pending</strong> and is delivered when it is unblocked.</li>
-        <li>At most one signal of each type can be pending. Signals are <strong>not queued</strong>, so two identical signals may arrive as one.</li>
+        <li>While a handler is processing signal S1, another signal S2 can interrupt it. If both handlers use the same data, this is a race condition (see the reentrancy example in Lecture 05, §4.2).</li>
+        <li>To prevent this, a process can <strong>block</strong> other signals with <code>sigprocmask()</code> while it handles one signal. A blocked signal is not lost. It becomes <strong>pending</strong>, and it is delivered when it is unblocked.</li>
+        <li>At most one signal of each type can be pending, because signals are <strong>not queued</strong>. If the same signal is sent twice while it is blocked, the process may receive it only once.</li>
       </ul>
     </div>
   </div>
@@ -521,57 +521,57 @@
   <div class="sec" id="s4-4">
     <h3><span class="sec-no">4.4</span>Blocking vs. non-blocking</h3>
     <div class="prose">
-      <p>"Block" has two different meanings in this lecture. We separate them first.</p>
+      <p>The word "block" has two different meanings in this lecture.</p>
       <ul>
-        <li>A <strong>process blocks</strong> when it gives up the CPU and sleeps until an event occurs, such as <code>sleep()</code> in §4.1, a <code>read()</code> on an empty pipe, or a mutex that puts waiters to sleep. The scheduler moves it to the waiting state (Lecture 03) and runs another process.</li>
-        <li>A <strong>signal is blocked</strong> when delivery is postponed with <code>sigprocmask()</code> (§4.3). The process keeps running, and only the signal waits.</li>
+        <li>A <strong>process blocks</strong> when it gives up the CPU and sleeps until an event occurs. Examples are <code>sleep()</code> in §4.1, a <code>read()</code> on an empty pipe, and a mutex that puts waiting processes to sleep. The scheduler moves it to the waiting state (Lecture 03) and runs another process.</li>
+        <li>A <strong>signal is blocked</strong> when the process uses <code>sigprocmask()</code> to delay its delivery (§4.3). The process keeps running, and only the signal waits.</li>
       </ul>
-      <p>In the first meaning, an operation that may have to wait comes in two styles.</p>
+      <p>The rest of this section uses the first meaning. For an operation that may have to wait, there are two kinds of calls.</p>
     </div>
     <div class="pc">
-      <div class="pro"><span class="tag">Blocking call</span>A blocking call returns only when it can complete. <code>read()</code> on an empty pipe sleeps until data arrives, and <code>pthread_mutex_lock()</code> waits until it owns the lock. It is simple to use, and the CPU is free for other processes while the caller sleeps. However, the caller can do nothing else in the meantime.</div>
-      <div class="con"><span class="tag">Non-blocking call</span>A non-blocking call returns immediately, even if it cannot complete, and reports this. <code>read()</code> on a pipe opened with <code>O_NONBLOCK</code> returns −1 with <code>errno = EAGAIN</code>, and <code>pthread_mutex_trylock()</code> returns <code>EBUSY</code>. The caller stays in control. However, it has to retry later.</div>
+      <div class="pro"><span class="tag">Blocking call</span>A blocking call returns only when it can complete. <code>read()</code> on an empty pipe sleeps until data arrives, and <code>pthread_mutex_lock()</code> waits until it owns the lock. It is simple to use, and other processes can use the CPU while the caller sleeps. However, the caller cannot do anything else during this time.</div>
+      <div class="con"><span class="tag">Non-blocking call</span>A non-blocking call always returns immediately. If it cannot complete, it returns an error that says so. <code>read()</code> on a pipe opened with <code>O_NONBLOCK</code> returns −1 with <code>errno = EAGAIN</code>, and <code>pthread_mutex_trylock()</code> returns <code>EBUSY</code>. The caller can do other work, but it has to try again later.</div>
     </div>
     <div class="prose">
-      <p>A non-blocking call that is retried in a tight loop is busy waiting again. For example, <code>while (trylock(&amp;m) == EBUSY);</code> is effectively a spinlock. Non-blocking calls are useful when the caller has other work to do between attempts, such as a server that polls many connections.</p>
+      <p>If you repeat a non-blocking call in a loop and do nothing else, this is busy waiting again. For example, <code>while (trylock(&amp;m) == EBUSY);</code> behaves like a spinlock. Non-blocking calls are useful when the caller has other work to do between attempts. An example is a server that checks many connections one after another.</p>
     </div>
   </div>
 
   <div class="sec" id="s4-5">
     <h3><span class="sec-no">4.5</span>Synchronous vs. asynchronous</h3>
     <div class="prose">
-      <p>This pair is about <em>when</em> something happens relative to the program's own flow of control.</p>
+      <p>These two words describe <em>when</em> something happens compared with the program's own instructions.</p>
       <ul>
-        <li><strong>Synchronous signals</strong> are caused by the thread's own instruction, such as <code>SIGSEGV</code> from a bad pointer or <code>SIGFPE</code> from dividing by zero. They arrive at a predictable point, namely the faulting instruction, and are delivered to the thread that caused them.</li>
-        <li><strong>Asynchronous signals</strong> come from outside the thread, such as <code>SIGINT</code> when the user presses Ctrl-C, <code>SIGALRM</code> from a timer, or <code>kill()</code> from another process. They can arrive <em>between any two instructions</em>. As such, they cause the races in §4.3, and handlers must be reentrant.</li>
-        <li>The same terms also apply to <strong>operations</strong>. A <strong>synchronous</strong> operation finishes before the call returns, so the result is available when the next line runs. In contrast, an <strong>asynchronous</strong> operation is only <em>started</em> by the call. Its completion is reported later, by a signal, a callback, or a status that the caller checks (for example, POSIX <code>aio_read()</code>).</li>
+        <li><strong>Synchronous signals</strong> are caused by the thread's own instruction, such as <code>SIGSEGV</code> from a bad pointer or <code>SIGFPE</code> from dividing by zero. They always arrive at the instruction that caused the fault, so the point is predictable. They are delivered to the thread that caused them.</li>
+        <li><strong>Asynchronous signals</strong> come from outside the thread, such as <code>SIGINT</code> when the user presses Ctrl-C, <code>SIGALRM</code> from a timer, or <code>kill()</code> from another process. They can arrive <em>between any two instructions</em>, so they cause the races in §4.3, and their handlers must be reentrant.</li>
+        <li>We also use the two words for <strong>operations</strong>. A <strong>synchronous</strong> operation finishes before the call returns, so the next line can use the result. For an <strong>asynchronous</strong> operation, the call only <em>starts</em> the work. The caller learns later that it is done, through a signal, a callback, or a status that it checks (for example, POSIX <code>aio_read()</code>).</li>
       </ul>
     </div>
     <figure class="fig">
       <div class="fig-frame">
-        <svg class="dia" viewBox="0 0 640 200" width="620" role="img" aria-label="Three ways to wait for data that arrives at time 6: blocking read sleeps; non-blocking read polls with EAGAIN; asynchronous read keeps working and is notified">
+        <svg class="dia" viewBox="0 0 640 200" width="620" role="img" aria-label="Three ways to wait for data that arrives at time 6. A blocking read sleeps, a non-blocking read polls with EAGAIN, and an asynchronous read keeps working and is notified">
           <g id="ba-g"></g>
         </svg>
       </div>
-      <figcaption><span class="fno">Fig. 4.1</span>Waiting for data that arrives at t = 6, three ways.</figcaption>
+      <figcaption><span class="fno">Fig. 4.1</span>Three ways to wait for data that arrives at t = 6.</figcaption>
     </figure>
     <div class="note note-key">
       <span class="note-tag">Do not confuse the two</span>
-      <p>Note that non-blocking is not the same as asynchronous. A non-blocking call gives up <em>now</em> ("not ready, try again"), and the caller must come back. In contrast, an asynchronous call accepts the work <em>now</em>, finishes it later, and tells the caller when it is done. However, the terms overlap in some places. For example, the textbook's message passing (Ch. 3) calls blocking send and receive <em>synchronous</em>, and non-blocking ones <em>asynchronous</em>.</p>
+      <p>Non-blocking is not the same as asynchronous. If the data is not ready, a non-blocking call gives up <em>now</em> ("not ready, try again"), and the caller has to call again. An asynchronous call accepts the work <em>now</em>, finishes it later, and tells the caller when it is done. Some texts use the words with other meanings. For example, the textbook's message passing (Ch. 3) calls blocking send and receive <em>synchronous</em>, and non-blocking ones <em>asynchronous</em>.</p>
     </div>
   </div>
 
   <div class="sec" id="q6">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Which kind?</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Two signals</span></div>
       <div class="quiz-body">
         <div class="q-text">A program dereferences a NULL pointer and receives <code>SIGSEGV</code>. Meanwhile, the user presses Ctrl-C, and the program receives <code>SIGINT</code>. Which is which?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>SIGSEGV is synchronous (caused by its own instruction), and SIGINT is asynchronous (arrives from outside at any point)</button>
-          <button type="button" class="q-opt" data-why="SIGSEGV is triggered by the program's own faulting instruction, so its timing is not arbitrary.">Both are asynchronous, because signals always are</button>
-          <button type="button" class="q-opt" data-why="Blocking is about whether delivery is postponed with sigprocmask, which is a separate question.">SIGSEGV is blocking, and SIGINT is non-blocking</button>
+          <button type="button" class="q-opt" data-why="The program's own instruction causes SIGSEGV, so it always arrives at that instruction and not at an arbitrary time.">Both are asynchronous, because signals always are</button>
+          <button type="button" class="q-opt" data-why="A signal is blocked if the process delays its delivery with sigprocmask. This has nothing to do with what caused the signal.">SIGSEGV is blocking, and SIGINT is non-blocking</button>
         </div>
-        <div class="q-fb ok">Right. Synchronous signals arrive at a predictable instruction. In contrast, asynchronous ones can arrive at any point.</div>
+        <div class="q-fb ok">Right. A synchronous signal arrives at a predictable instruction, but an asynchronous signal can arrive at any point.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -583,9 +583,9 @@
       <div class="quiz-body">
         <div class="q-text">Why is the producer's <code>wakeup(consumer)</code> lost in §4.2?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-ok>The consumer had checked <code>counter == 0</code> but not yet called <code>sleep()</code>. A wakeup to a process that is not asleep does nothing, and nothing remembers it.</button>
-          <button type="button" class="q-opt" data-why="The lock protects counter itself, and counter is correct here. The problem is between the check and the sleep.">The producer forgot to acquire the lock.</button>
-          <button type="button" class="q-opt" data-why="wakeup is delivered immediately. It simply has no effect on a running process.">The wakeup was delivered to the wrong process.</button>
+          <button type="button" class="q-opt" data-ok>The consumer had checked <code>counter == 0</code> but not yet called <code>sleep()</code>. A wakeup to a process that is not asleep does nothing, and no record of it is kept.</button>
+          <button type="button" class="q-opt" data-why="The producer does use the lock when it updates counter, and the value of counter is correct here. The problem is between the check and the sleep.">The producer forgot to acquire the lock.</button>
+          <button type="button" class="q-opt" data-why="The wakeup goes to the consumer, which is the right process. It has no effect because the consumer is not sleeping yet.">The wakeup was delivered to the wrong process.</button>
         </div>
         <div class="q-fb ok">Right. The check and the sleep must be one atomic step, and wakeups must be counted.</div>
         <div class="q-fb no">Not quite.</div>
@@ -599,11 +599,11 @@
       <div class="quiz-body">
         <div class="q-text">On a single-core machine, a thread spins on a spinlock held by a preempted thread. What happens?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The holder is not running, so it cannot release the lock while the spinner spins.">The lock is released a few cycles later.</button>
+          <button type="button" class="q-opt" data-why="The thread that holds the lock is not running, so it cannot release the lock while the other thread spins.">The lock is released a few cycles later.</button>
           <button type="button" class="q-opt" data-ok>The spinner wastes the rest of its quantum. The holder can release the lock only after it is scheduled again.</button>
-          <button type="button" class="q-opt" data-why="Spinning never blocks. That is what makes it busy waiting.">The spinner blocks until the lock is free.</button>
+          <button type="button" class="q-opt" data-why="A thread that spins does not block. It keeps running and uses the CPU, which is why this is called busy waiting.">The spinner blocks until the lock is free.</button>
         </div>
-        <div class="q-fb ok">Right. Therefore, spinlocks suit short critical sections on multiprocessors.</div>
+        <div class="q-fb ok">Right. This is why spinlocks are used for short critical sections on multiprocessors.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -629,10 +629,10 @@
         <li>Concurrent access to shared data can leave it inconsistent. The code that accesses it is a critical section.</li>
         <li>A solution needs mutual exclusion, progress, and bounded waiting, under every interleaving and at any relative speed.</li>
         <li><code>counter++</code> consists of three instructions. When it is interleaved with <code>counter--</code>, the result can be 4, 5, or 6.</li>
-        <li>Disabling interrupts fails on multiprocessors, and it is privileged. A plain lock variable violates mutual exclusion. Peterson's solution works for two processes, but only if memory operations happen in program order.</li>
-        <li>Atomic test-and-set and compare-and-swap are used to build spinlocks and atomic variables. They busy-wait, and simple spinlocks do not bound waiting.</li>
-        <li>sleep/wakeup removes the spinning, but it can lose wakeups. The fix is the semaphore, which Lecture 09 introduces.</li>
-        <li>Blocking calls sleep until they can finish. Non-blocking calls return at once and must be retried. Synchronous events happen at a predictable point in the program. Asynchronous ones can happen between any two instructions.</li>
+        <li>Disabling interrupts does not work on multiprocessors, and user programs are not allowed to do it. A simple lock variable violates mutual exclusion. Peterson's solution works for two processes, but only if memory operations happen in program order.</li>
+        <li>Atomic test-and-set and compare-and-swap are used to build spinlocks and atomic variables. Spinlocks use busy waiting, and simple ones do not guarantee bounded waiting.</li>
+        <li>With sleep and wakeup, a process does not spin, but a wakeup can be lost. The semaphore in Lecture 09 solves this problem.</li>
+        <li>A blocking call sleeps until it can finish. A non-blocking call returns immediately, and the caller may have to try again. A synchronous event happens at a predictable point in the program, but an asynchronous event can happen between any two instructions.</li>
       </ul>
     </div>
   </div>
@@ -643,16 +643,16 @@
       <tbody>
         <tr><td>race condition</td><td>The outcome depends on the timing of concurrent accesses.</td></tr>
         <tr><td>critical section</td><td>Code that accesses a shared resource.</td></tr>
-        <tr><td>entry / exit / remainder section</td><td>Asking to enter / leaving / everything else.</td></tr>
+        <tr><td>entry / exit / remainder section</td><td>Code that asks to enter / code that runs when leaving / all other code.</td></tr>
         <tr><td>mutual exclusion</td><td>At most one process is in its critical section.</td></tr>
-        <tr><td>progress</td><td>If the section is free and some process wants to enter, some process enters.</td></tr>
-        <tr><td>bounded waiting</td><td>A bound on how many times others enter first.</td></tr>
+        <tr><td>progress</td><td>If no process is in the critical section and some processes want to enter, one of them enters.</td></tr>
+        <tr><td>bounded waiting</td><td>A limit on how many times other processes can enter before a waiting process does.</td></tr>
         <tr><td>Peterson's solution</td><td><code>flag[2]</code> plus <code>turn</code>, for two processes.</td></tr>
         <tr><td>test-and-set / compare-and-swap</td><td>Atomic read-modify-write instructions that return the old value.</td></tr>
         <tr><td>atomic variable</td><td>An integer or boolean with atomic updates.</td></tr>
         <tr><td>spinlock</td><td>A lock whose waiters busy-wait.</td></tr>
-        <tr><td>busy waiting</td><td>Looping on a condition, which uses the CPU while waiting.</td></tr>
-        <tr><td>lost wakeup</td><td>A wakeup that is sent before the target sleeps, and is therefore lost.</td></tr>
+        <tr><td>busy waiting</td><td>Checking a condition in a loop, which uses the CPU while waiting.</td></tr>
+        <tr><td>lost wakeup</td><td>A wakeup that has no effect because it is sent before the target sleeps.</td></tr>
         <tr><td>blocking / non-blocking call</td><td>Sleeps until it can complete / returns at once, possibly with EAGAIN or EBUSY.</td></tr>
         <tr><td>synchronous / asynchronous</td><td>Happens at a predictable point, or completes before the call returns / can happen at any time, or completes later.</td></tr>
       </tbody>
@@ -769,7 +769,7 @@
       const { hist, n } = enumerate(), mx = Math.max(...Object.values(hist));
       $('#rc-hist').innerHTML = [4, 5, 6].map((k) => `<div class="col"><span>${hist[k] || 0}</span><div class="bar${k !== 5 ? ' bad' : ''}" style="height:${Math.max(2, ((hist[k] || 0) / mx) * 60)}px"></div><span>${k}</span></div>`).join('') + `<div class="col muted" style="align-self:center;margin-left:10px">${n} interleavings${mode === 'cas' ? ' (including retries)' : ''}</div>`;
       const done = !stepS(st, 0) && !stepS(st, 1);
-      $('#rc-out').innerHTML = done ? (st.counter === 5 ? `Final counter = <b>5</b>. Correct.` : `Final counter = <b class="bad">${st.counter}</b>. One update was lost. The ${st.counter === 4 ? 'consumer' : 'producer'} stored last and overwrote the other's result.`) + ` <span class="muted">The log reads ${log.join(' ')}.</span>` : `${log.length ? 'So far the log reads <span class="mono">' + log.join(' ') + '</span>. ' : ''}Pick who runs next.${mode === 'cas' && (st.fail[0] || st.fail[1]) ? ' A CAS failed because counter changed after the read. That process goes back and re-reads.' : ''}`;
+      $('#rc-out').innerHTML = done ? (st.counter === 5 ? `Final counter = <b>5</b>. Correct.` : `Final counter = <b class="bad">${st.counter}</b>. One update was lost, because the ${st.counter === 4 ? 'consumer' : 'producer'} stored last and overwrote the other's result.`) + ` <span class="muted">The instructions ran in the order ${log.join(' ')}.</span>` : `${log.length ? 'The order so far is <span class="mono">' + log.join(' ') + '</span>. ' : ''}Choose which process runs next.${mode === 'cas' && (st.fail[0] || st.fail[1]) ? ' A CAS failed because counter changed after the process read it. The process goes back and reads it again.' : ''}`;
     }
     function go(m) { const n = stepS(st, m); if (n) { st = n; log.push(m ? 'C' : 'P'); } render(); }
     $('#rc-pp').addEventListener('click', () => go(0));
@@ -852,15 +852,15 @@
       cur = k; const P = PROTO[k]; M = analyze(P);
       const mk = (ok, name, txt) => `<div class="v ${ok ? 'ok' : 'no'}"><span class="mk">${ok ? '✓' : '✗'}</span><b>${name}</b><span>${txt}</span></div>`;
       const pg = !(M.dead || M.prog);
-      $('#mc-v').innerHTML = mk(!M.me, 'Mutual exclusion', M.me ? `Both processes reach the critical section after ${M.me.length} steps.` : 'No reachable state has both in the critical section.')
-        + mk(pg, 'Progress', M.dead ? 'Deadlock. Both processes wait on each other forever.' : M.prog ? `P${M.progI} can wait forever while P${1 - M.progI} sits in its remainder section.` : 'No process waits forever for a free critical section.')
-        + mk(!M.bw, 'Bounded waiting', M.bw ? `P${1 - M.bw.i} can enter again and again while P${M.bw.i} keeps trying. This is a loop in the state graph.` : 'No process can be overtaken indefinitely.')
-        + `<div class="small muted">${M.n} reachable states explored.</div>`;
+      $('#mc-v').innerHTML = mk(!M.me, 'Mutual exclusion', M.me ? `Both processes reach the critical section after ${M.me.length} steps.` : 'The two processes are never in the critical section at the same time.')
+        + mk(pg, 'Progress', M.dead ? 'Deadlock. The two processes wait for each other forever.' : M.prog ? `P${M.progI} can wait forever while P${1 - M.progI} stays in its remainder section.` : 'No process waits forever for a free critical section.')
+        + mk(!M.bw, 'Bounded waiting', M.bw ? `P${1 - M.bw.i} can enter again and again while P${M.bw.i} keeps trying. The same steps can repeat forever.` : 'While a process waits, the other one can enter only a limited number of times.')
+        + `<div class="small muted">${M.n} reachable states were checked.</div>`;
       if (M.me) setTrace(M.me, 'The trace ends with both processes in the critical section.');
-      else if (M.dead) setTrace(M.dead, 'The trace ends in deadlock. Each process spins, waiting for the other.');
+      else if (M.dead) setTrace(M.dead, 'The trace ends in deadlock. Each process spins while it waits for the other.');
       else if (M.prog) setTrace(M.prog, `P${M.progI} spins at its while loop, and it will spin forever if P${1 - M.progI} never leaves its remainder section.`);
-      else if (M.bw) setTrace([...M.bw.pre, ...M.bw.loop], `After step ${M.bw.pre.length}, the last ${M.bw.loop.length} steps form a loop that can repeat forever. P${1 - M.bw.i} re-enters each time while P${M.bw.i} keeps losing.`);
-      else { let best = null; for (const [kk, s] of M.S) { if (P.ops[s.pc[0]].r === 'C' && P.ops[s.pc[1]].r === 'E' && M.key(M.succ(s, 1)) === kk) { best = kk; break; } } const pr = []; let kk = best; const par = bfsPar(); while (par.get(kk)) { const { p, k: kk2 } = par.get(kk); pr.unshift({ k: kk2, to: kk }); kk = p; } setTrace(pr, 'No violation exists. This sample trace ends with P0 in the critical section and P1 correctly waiting.'); }
+      else if (M.bw) setTrace([...M.bw.pre, ...M.bw.loop], `After step ${M.bw.pre.length}, the last ${M.bw.loop.length} steps form a loop that can repeat forever. P${1 - M.bw.i} enters again each time, and P${M.bw.i} never gets in.`);
+      else { let best = null; for (const [kk, s] of M.S) { if (P.ops[s.pc[0]].r === 'C' && P.ops[s.pc[1]].r === 'E' && M.key(M.succ(s, 1)) === kk) { best = kk; break; } } const pr = []; let kk = best; const par = bfsPar(); while (par.get(kk)) { const { p, k: kk2 } = par.get(kk); pr.unshift({ k: kk2, to: kk }); kk = p; } setTrace(pr, 'This protocol meets all three requirements. The trace is an example that ends with P0 in the critical section and P1 correctly waiting.'); }
       $$('#mc-p [data-p]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === k)));
     }
     function bfsPar() { const P = PROTO[cur], init = M.init, par = new Map([[M.key(init), null]]), Q = [init]; while (Q.length) { const s = Q.shift(), ks = M.key(s); [0, 1].forEach((k) => { const n = M.succ(s, k), kn = M.key(n); if (!par.has(kn)) { par.set(kn, { p: ks, k }); Q.push(n); } }); } return par; }
@@ -877,7 +877,7 @@
       const both = P.ops[s.pc[0]].r === 'C' && P.ops[s.pc[1]].r === 'C';
       $('#mc-out').innerHTML = both ? '<b class="bad">Both processes are in the critical section.</b> ' + why : why;
     }
-    function manual(k) { const s = trace[at].s, n = M.succ(s, k); trace = trace.slice(0, at + 1); trace.push({ s: n, k }); at++; why = 'This is your own trace. Pick protocols and moves that break them.'; show(); }
+    function manual(k) { const s = trace[at].s, n = M.succ(s, k); trace = trace.slice(0, at + 1); trace.push({ s: n, k }); at++; why = 'This is your own trace. Try to find steps that break the protocol.'; show(); }
     $('#mc-p').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) load(b.dataset.p); });
     $('#mc-t').addEventListener('click', (e) => { const d = e.target.closest('[data-at]'); if (d) { at = +d.dataset.at; show(); } });
     $('#mc-prev').addEventListener('click', () => { if (at > 0) { at--; show(); } });
@@ -910,13 +910,13 @@
     const CC = ['<span class="c">// Consumer</span>', 'if (counter == 0)', '    sleep();', 'item = buffer[out]; out = …;', 'acquire; counter--; release;', 'consume(item);'];
     const S = [
       [-1, -1, 0, 'run', 'run', 'At the start, the buffer is empty and counter = 0. Both processes are running.'],
-      [-1, 1, 0, 'run', 'run', 'The consumer tests <code>counter == 0</code>, which is true. It is about to call <code>sleep()</code>. However, a context switch happens first.', 'c'],
+      [-1, 1, 0, 'run', 'run', 'The consumer tests <code>counter == 0</code>, which is true. It is about to call <code>sleep()</code>, but a context switch happens first.', 'c'],
       [3, 1, 0, 'run', 'run', 'The producer produces an item and puts it in the buffer.', 'p'],
-      [4, 1, 1, 'run', 'run', 'counter → 1, under the lock.', 'p'],
-      [5, 1, 1, 'run', 'run', '<code>counter == 1</code>, so the producer calls <code>wakeup(consumer)</code>. However, the consumer is not asleep yet, <b class="bad">so the wakeup has no effect</b>, and nothing remembers it.', 'p'],
-      [5, 2, 1, 'run', 'sleep', 'The consumer resumes where it left off and calls <code>sleep()</code>. It blocks, with an item waiting in the buffer.', 'c'],
-      [4, 2, 4, 'run', 'sleep', 'The producer keeps producing, and counter goes to 2, 3, and 4. Since counter is never 1 again, the producer sends no more wakeups.', 'p'],
-      [2, 2, 4, 'sleep', 'sleep', '<code>counter == MAX</code>, so the producer sleeps too. <b class="bad">Both processes sleep forever.</b> The consumer waits for a wakeup that was already sent.', 'p'],
+      [4, 1, 1, 'run', 'run', 'The producer gets the lock and increments counter, so counter → 1.', 'p'],
+      [5, 1, 1, 'run', 'run', '<code>counter == 1</code>, so the producer calls <code>wakeup(consumer)</code>. The consumer is not asleep yet, <b class="bad">so the wakeup has no effect</b>, and no record of it is kept.', 'p'],
+      [5, 2, 1, 'run', 'sleep', 'The consumer continues from where it stopped and calls <code>sleep()</code>. It sleeps even though there is an item in the buffer.', 'c'],
+      [4, 2, 4, 'run', 'sleep', 'The producer keeps producing, and counter goes to 2, 3, and 4. The producer sends a wakeup only when counter is 1, so it sends no more wakeups.', 'p'],
+      [2, 2, 4, 'sleep', 'sleep', '<code>counter == MAX</code>, so the producer also sleeps. <b class="bad">Both processes sleep forever.</b> The consumer waits for a wakeup that was already sent.', 'p'],
     ];
     let i = 0;
     function show(k) {

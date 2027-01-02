@@ -59,8 +59,8 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 16 · Interactive notes</div>
-    <h1>Which page <span class="accent">goes</span>?</h1>
-    <p class="lede">Lecture 15 ends at step 2(b), where no frame is free and the OS must pick a victim. In this lecture, we compare the ways to pick it. First-in first-out is simple, but it sometimes behaves perversely. The optimal policy needs to see the future. Least-recently-used is the practical ideal. However, it is too costly to track exactly. Therefore, real systems approximate it with a single hardware bit and a clock hand.</p>
+    <h1>Choosing a page <span class="accent">to replace</span></h1>
+    <p class="lede">In step 2(b) of Lecture 15, no frame is free, and the OS must choose a victim page to evict. In this lecture, we compare policies for this choice. First-in first-out (FIFO) is simple, but it can cause more faults when a process gets more frames. The optimal policy (OPT) needs to know the future. Least recently used (LRU) works well, but tracking it exactly is too costly. Therefore, real systems approximate LRU with one hardware bit per page and the clock algorithm.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">page faults, victims, reference and dirty bits</span><span>from Lecture 15.</span>
     </div>
@@ -97,16 +97,16 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Evaluating a replacement policy</h2>
-    <p class="ch-lede">Count faults on a reference string.</p>
+    <p class="ch-lede">We compare policies by counting their page faults on the same sequence of references.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>Reference strings</h3>
     <div class="prose">
       <ul>
-        <li>An algorithm is judged by three variables, namely the <strong>algorithm</strong> itself, the <strong>page reference sequence</strong>, and the <strong>number of frames</strong>. The best algorithm is the one with the <strong>fewest page faults</strong>.</li>
-        <li>A <strong>reference string</strong> lists only the page numbers that a process touches, in order. Consecutive references to the same page are collapsed into one, because the second reference cannot fault.</li>
-        <li>The running example is the string from the textbook, with 3 frames per process, as shown below.</li>
+        <li>The number of page faults depends on three variables, which are the <strong>algorithm</strong>, the <strong>page reference sequence</strong>, and the <strong>number of frames</strong>. For the same sequence and number of frames, the best algorithm is the one with the <strong>fewest page faults</strong>.</li>
+        <li>A <strong>reference string</strong> is the list of page numbers that a process references, in order. If a page is referenced several times in a row, we write it only once, because only the first reference can fault.</li>
+        <li>In this lecture, we use the following string from the textbook, with 3 frames per process.</li>
       </ul>
       <p class="mono" style="font-size:14px">7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1</p>
     </div>
@@ -123,23 +123,23 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>FIFO, OPT, and LRU</h2>
-    <p class="ch-lede">Oldest arrival, farthest future, or longest idle.</p>
+    <p class="ch-lede">Each policy uses a different rule to choose the page that is replaced.</p>
   </div>
 
   <div class="sec" id="s1-1">
     <h3><span class="sec-no">1.1</span>Three policies</h3>
     <div class="opts3">
-      <div><span class="tag">FIFO</span>Replace the page that has been in memory the <strong>longest</strong>. A simple FIFO queue tracks the ages. FIFO takes 15 faults on the example.</div>
-      <div><span class="tag">Optimal (OPT)</span>Replace the page that will not be used for the <strong>longest time in the future</strong>. OPT has the fewest possible faults, namely 9. It cannot be implemented, because the OS cannot read the future. However, it is the yardstick for measuring the other policies.</div>
-      <div><span class="tag">LRU</span>Use the past as a guess about the future. Specifically, replace the page that has gone <strong>unused the longest</strong>. This requires a time of last use for each page. LRU takes 12 faults, which is better than FIFO and worse than OPT. It is generally good and widely used. However, it is not obvious how to implement it.</div>
+      <div><span class="tag">FIFO</span>Replace the page that has been in memory the <strong>longest</strong>. The OS only needs a queue of pages in loading order. On the example string, FIFO causes 15 faults.</div>
+      <div><span class="tag">Optimal (OPT)</span>Replace the page that will not be used for the <strong>longest time in the future</strong>. On the example string, OPT causes 9 faults, which is the fewest possible. The OS cannot implement it, because it does not know which pages a process will use. However, we can compare the other policies with it.</div>
+      <div><span class="tag">LRU</span>Replace the page that has been <strong>unused for the longest time</strong>. Because of locality, such a page will probably not be used soon. The system needs to know when each page was last used. LRU causes 12 faults, which is better than FIFO and worse than OPT. It is generally good and widely used, but it is hard to implement (§3).</div>
     </div>
     <div class="prose" style="margin-top:1em">
-      <p>FIFO can perform very poorly, because age says nothing about use. If page 7 is referenced often, FIFO still evicts it once it is the oldest, and it faults back in again and again. In the worst case, every page paged out is the very next one needed. Ideally, the OS keeps the pages that are about to be used.</p>
+      <p>FIFO can perform very poorly, because it does not consider whether a page is used. If page 7 is referenced often, FIFO still evicts it when it is the oldest page, and the OS soon has to load it again. In the worst case, every page that is evicted is the next page that the process needs. A good policy keeps the pages that will be used soon.</p>
     </div>
   </div>
 
   <div class="sec" id="s1-2">
-    <h3><span class="sec-no">1.2</span>Run them</h3>
+    <h3><span class="sec-no">1.2</span>Simulate the policies</h3>
     <div class="widget" id="rp-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Page replacement on a reference string</span><button class="w-reset" type="button" id="rp-reset">Reset</button></div>
       <div class="controls">
@@ -157,21 +157,21 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
       </div>
       <div class="readout" id="rp-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Each column is one reference. F marks a fault, and the orange cell is the page just loaded. Hit columns are faded. For LRU, the widget shows the page stack, most recent first. For Clock, the reference bit of each frame is in its corner, and the blue underline is the hand. The bars compare all four policies on the same string and frame count.</p>
+    <p class="small muted prose read-only">Each column is one reference. F marks a fault, and the orange cell is the page that was just loaded. Columns with a hit are faded. For LRU, the widget shows the page stack, with the most recently used page first. For Clock (§3.2), the number in the corner of a frame is its reference bit, and the blue underline is the hand. The bars compare all four policies on the same string and number of frames.</p>
   </div>
 
   <div class="sec" id="q0">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">OPT</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The optimal algorithm</span></div>
       <div class="quiz-body">
-        <div class="q-text">Why can't an OS implement the optimal algorithm, and what is it good for?</div>
+        <div class="q-text">Why can an OS not implement the optimal algorithm, and what is the algorithm used for?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The bookkeeping is simple. The missing input is the future.">It needs too much memory, so it is used only on small systems.</button>
-          <button type="button" class="q-opt" data-ok>It needs to know future references. It is used as the lower bound to compare real algorithms against.</button>
-          <button type="button" class="q-opt" data-why="OPT never has more faults than any other algorithm.">It suffers Belady's anomaly, so it is only of historical interest.</button>
+          <button type="button" class="q-opt" data-why="OPT does not need much memory. The problem is that the OS does not know the future references.">It needs too much memory, so it is used only on small systems.</button>
+          <button type="button" class="q-opt" data-ok>It needs to know future references. It is used as the lower bound when we compare real algorithms.</button>
+          <button type="button" class="q-opt" data-why="OPT never has more faults than any other algorithm, and it does not have Belady's anomaly.">It has Belady's anomaly, so it is only of historical interest.</button>
         </div>
-        <div class="q-fb ok">Right. Replacement policies are rated as "within x% of OPT".</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. For example, we can say that an algorithm is within x% of OPT.</div>
+        <div class="q-fb no">Not quite. Think about what OPT needs to know.</div>
       </div>
     </div>
   </div>
@@ -187,13 +187,13 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>Belady's anomaly</h2>
-    <p class="ch-lede">More memory can mean more faults. However, this happens only with some algorithms.</p>
+    <p class="ch-lede">With some algorithms, a process can have more page faults when it gets more frames.</p>
   </div>
 
   <div class="sec" id="s2-1">
-    <h3><span class="sec-no">2.1</span>Faults vs. frames</h3>
+    <h3><span class="sec-no">2.1</span>Page faults and the number of frames</h3>
     <div class="prose">
-      <p>One expects more frames to mean fewer faults. However, for FIFO, this is not guaranteed. On the string 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5, FIFO takes <strong>9 faults with 3 frames but 10 with 4</strong>. This is <strong>Belady's anomaly</strong>. In contrast, LRU and OPT are <em>stack algorithms</em>. The pages in memory with n frames are always a subset of those with n + 1. As such, adding frames can never add a fault. Clock is built on FIFO order and is not a stack algorithm. Therefore, it can show the anomaly too.</p>
+      <p>More frames should mean fewer faults, but with FIFO, this is not always true. On the string 1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5, FIFO causes <strong>9 faults with 3 frames but 10 with 4</strong>. This is called <strong>Belady's anomaly</strong>. LRU and OPT are <em>stack algorithms</em>, which means that the pages in memory with n frames are always a subset of the pages with n + 1 frames. Every hit with n frames is then also a hit with n + 1, so more frames never cause more faults. Clock (§3.2) is based on FIFO order and is not a stack algorithm, so it can have the anomaly too.</p>
     </div>
     <div class="widget" id="bl-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Faults for 1 to 7 frames</span><button class="w-reset" type="button" id="bl-reset">Reset</button></div>
@@ -209,14 +209,14 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Stack algorithms</span></div>
       <div class="quiz-body">
-        <div class="q-text">Why can't LRU suffer Belady's anomaly?</div>
+        <div class="q-text">Why can LRU not have Belady's anomaly?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-ok>With n frames, it keeps the n most recently used pages, which are always a subset of the n + 1 most recent. Therefore, every hit with n frames is also a hit with n + 1.</button>
-          <button type="button" class="q-opt" data-why="LRU looks only at the past.">Because it looks ahead at future references.</button>
-          <button type="button" class="q-opt" data-why="The anomaly is about the number of faults as frames grow, not about the reference string.">Because its reference strings are shorter.</button>
+          <button type="button" class="q-opt" data-ok>With n frames, it keeps the n most recently used pages, which are always a subset of the n + 1 most recently used pages. Therefore, every hit with n frames is also a hit with n + 1.</button>
+          <button type="button" class="q-opt" data-why="LRU uses only past references. OPT is the algorithm that looks at future references.">Because it looks ahead at future references.</button>
+          <button type="button" class="q-opt" data-why="The reference string is the same for every number of frames, so its length does not explain the anomaly.">Because its reference strings are shorter.</button>
         </div>
-        <div class="q-fb ok">Right. In contrast, the contents of FIFO with n + 1 frames need not include its contents with n.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. With FIFO, a page that is in memory with n frames may not be in memory with n + 1 frames.</div>
+        <div class="q-fb no">Not quite. Compare the pages that LRU keeps with n and n + 1 frames.</div>
       </div>
     </div>
   </div>
@@ -232,16 +232,16 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Implementing LRU</h2>
-    <p class="ch-lede">Exact LRU is expensive. However, one hardware bit gets surprisingly close.</p>
+    <p class="ch-lede">Exact LRU is too expensive, but one hardware bit per page is enough for a good approximation.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Exact LRU</h3>
     <div class="pc">
-      <div class="con"><span class="tag">Keep a history</span>Record past page accesses, either the entire history, which takes a lot of memory, or a sliding window. Either way, it is complicated and slow.</div>
-      <div class="con"><span class="tag">Timestamps</span>Store the time of last use in each page-table entry. This is expensive in <em>delay</em> (read the clock on every memory reference), in <em>storage</em> (at least 64 bits per timestamp), and in <em>search</em> (find the oldest at replacement time).</div>
-      <div class="con"><span class="tag">A stack of page numbers</span>On each reference, move the page to the top of a doubly linked list. The LRU page is always at the bottom, so no search is needed. However, every memory reference updates several pointers.</div>
-      <div class="con"><span class="tag">The real obstacle</span>All of these do work on <em>every</em> memory reference, which means billions of times per second. This would need special hardware. Therefore, systems actually use variations of LRU that approximate it cheaply.</div>
+      <div class="con"><span class="tag">Keep a history</span>The system records the past page accesses. It can keep the whole history, which takes a lot of memory, or only a sliding window of recent accesses. Both are complicated and slow.</div>
+      <div class="con"><span class="tag">Timestamps</span>Each page-table entry stores the time when the page was last used. This is expensive in <em>delay</em> (the clock is read on every memory reference), in <em>storage</em> (at least 64 bits per timestamp), and in <em>search</em> (the OS has to find the oldest timestamp at replacement time).</div>
+      <div class="con"><span class="tag">A stack of page numbers</span>The pages are in a doubly linked list, and each reference moves the page to the top. The least recently used page is always at the bottom, so no search is needed. However, every memory reference has to update several pointers.</div>
+      <div class="con"><span class="tag">The common problem</span>All three methods do extra work on <em>every</em> memory reference, which happens billions of times per second. Only special hardware could do this fast enough. Therefore, real systems use cheaper algorithms that approximate LRU.</div>
     </div>
   </div>
 
@@ -249,43 +249,43 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
     <h3><span class="sec-no">3.2</span>Reference bits and the clock algorithm</h3>
     <div class="prose">
       <ul>
-        <li>The hardware sets a page's <strong>reference bit</strong> to 1 whenever the page is accessed (Lecture 15, §3.3). The OS can clear it. Note that the bit does not say <em>when</em> a page was used. It says only <em>whether</em> the page was used since the bit was last cleared.</li>
-        <li><strong>Second chance</strong> is FIFO, except that a page whose reference bit is 1 is spared. Instead, its bit is cleared, and the page goes to the back of the queue.</li>
-        <li>The <strong>clock</strong> algorithm implements second chance with the frames arranged in a circle and a hand. On a fault, the hand sweeps. A frame with bit 1 is cleared and skipped, and the first frame with bit 0 is the victim. As such, a page used since the last sweep survives one more round. If every bit is 1, the hand goes all the way around, and the algorithm degenerates to FIFO.</li>
-        <li>Clock costs one bit per page and no work on hits. In practice, Linux, BSD, and Windows use variants of clock, often combined with the dirty bit to prefer clean victims.</li>
+        <li>The hardware sets the <strong>reference bit</strong> of a page to 1 whenever the page is accessed (Lecture 15, §3.3), and the OS can clear it. The bit does not tell <em>when</em> the page was used. It tells only <em>whether</em> the page was used since the OS last cleared the bit.</li>
+        <li><strong>Second chance</strong> is FIFO with one change. If the oldest page has reference bit 1, it was used recently, so the OS does not evict it. The OS clears its bit and moves the page to the back of the queue.</li>
+        <li>The <strong>clock</strong> algorithm implements second chance without moving pages in a queue. The frames are arranged in a circle, and a hand points to one of them. On a fault, if the frame at the hand has bit 1, the OS clears the bit and moves the hand to the next frame. The first frame with bit 0 is the victim. A page that was used since the hand last passed it stays for one more round. If every bit is 1, the hand goes all the way around, and the algorithm behaves like FIFO.</li>
+        <li>Clock needs only one bit per page, and the OS does no work on a hit. Linux, BSD, and Windows use variants of clock. They often also use the dirty bit, so that clean victims are chosen first.</li>
       </ul>
-      <p>Pick "Clock" in the §1.2 simulator and step through it.</p>
+      <p>To see the hand move, choose "Clock" in the §1.2 simulator and go through the references with Step.</p>
     </div>
   </div>
 
   <div class="sec" id="q2">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Why approximate?</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The problem with exact LRU</span></div>
       <div class="quiz-body">
         <div class="q-text">What makes exact LRU impractical?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="LRU does well. Its problem is cost, not quality.">It has more faults than FIFO.</button>
-          <button type="button" class="q-opt" data-ok>It must record something on every memory reference, not just on faults.</button>
-          <button type="button" class="q-opt" data-why="LRU needs only the past, which is known.">It needs future references.</button>
+          <button type="button" class="q-opt" data-why="LRU usually has fewer faults than FIFO. The problem is how much work it needs.">It has more faults than FIFO.</button>
+          <button type="button" class="q-opt" data-ok>It must record something on every memory reference, not only on faults.</button>
+          <button type="button" class="q-opt" data-why="LRU uses only past references, and the system can record them.">It needs future references.</button>
         </div>
-        <div class="q-fb ok">Right. Clock moves the work to fault time, when the OS is running anyway.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. With clock, the OS does its work only during a page fault, when it has to run anyway.</div>
+        <div class="q-fb no">Not quite. Think about when LRU has to do work.</div>
       </div>
     </div>
   </div>
 
   <div class="sec" id="q3">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The hand</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The clock hand</span></div>
       <div class="quiz-body">
         <div class="q-text">Three frames hold pages with reference bits 1, 1, 1, and the hand is at frame 0. A fault occurs. Which frame is replaced?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-ok>Frame 0. The hand clears all three bits in a full sweep and comes back to frame 0, whose bit is now 0. It then replaces frame 0, which is the FIFO order.</button>
-          <button type="button" class="q-opt" data-why="The hand starts at frame 0 and sweeps forward.">Frame 2.</button>
-          <button type="button" class="q-opt" data-why="The clock always finds a victim. At worst, the hand goes around once.">None, because all pages are protected.</button>
+          <button type="button" class="q-opt" data-ok>Frame 0. The hand clears all three bits in one full round and comes back to frame 0, whose bit is now 0. It then replaces frame 0, which is the same choice as in FIFO order.</button>
+          <button type="button" class="q-opt" data-why="The hand starts at frame 0 and moves forward, so it comes back to frame 0 before it reaches frame 2 again.">Frame 2.</button>
+          <button type="button" class="q-opt" data-why="Clock always finds a victim. After at most one full round, all bits are 0.">None, because all pages are protected.</button>
         </div>
-        <div class="q-fb ok">Right. With every bit set, clock behaves as FIFO.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. When every bit is 1, clock behaves like FIFO.</div>
+        <div class="q-fb no">Not quite. Follow the hand from frame 0.</div>
       </div>
     </div>
   </div>
@@ -307,11 +307,11 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>A replacement policy is evaluated by counting faults on a reference string for a given number of frames.</li>
-        <li>On the textbook string with 3 frames, FIFO takes 15 faults, LRU takes 12, and OPT takes 9.</li>
-        <li>FIFO ignores use and can suffer Belady's anomaly. In contrast, LRU and OPT are stack algorithms, and they cannot suffer it.</li>
-        <li>OPT cannot be implemented, but it defines the lower bound. LRU approximates OPT from the past.</li>
-        <li>Exact LRU (history, timestamps, stack) costs work on every reference. Reference bits and the clock (second-chance) algorithm approximate it cheaply.</li>
+        <li>To evaluate a replacement policy, we count its faults on a reference string for a given number of frames.</li>
+        <li>On the textbook string with 3 frames, FIFO causes 15 faults, LRU causes 12, and OPT causes 9.</li>
+        <li>FIFO does not consider whether a page is used, and it can have Belady's anomaly. LRU and OPT are stack algorithms, so they cannot have it.</li>
+        <li>OPT cannot be implemented, but no policy can have fewer faults. LRU approximates OPT by looking at past references.</li>
+        <li>Exact LRU (history, timestamps, or stack) needs extra work on every reference. The clock (second-chance) algorithm uses reference bits to approximate LRU at low cost.</li>
       </ul>
     </div>
   </div>
@@ -321,13 +321,13 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td>reference string</td><td>The sequence of page numbers that a process references.</td></tr>
-        <tr><td>FIFO replacement</td><td>Evict the page loaded earliest.</td></tr>
+        <tr><td>FIFO replacement</td><td>Evict the page that was loaded earliest.</td></tr>
         <tr><td>optimal (OPT, MIN)</td><td>Evict the page whose next use is farthest in the future.</td></tr>
-        <tr><td>LRU</td><td>Evict the page unused for the longest time.</td></tr>
+        <tr><td>LRU</td><td>Evict the page that has been unused for the longest time.</td></tr>
         <tr><td>Belady's anomaly</td><td>More frames causing more faults (possible with FIFO).</td></tr>
-        <tr><td>stack algorithm</td><td>Contents with n frames ⊆ contents with n + 1, so there is no anomaly.</td></tr>
+        <tr><td>stack algorithm</td><td>An algorithm for which the pages with n frames ⊆ the pages with n + 1 frames, so it has no anomaly.</td></tr>
         <tr><td>reference bit</td><td>Set by hardware on access and cleared by the OS.</td></tr>
-        <tr><td>second chance / clock</td><td>FIFO that spares a page with reference bit 1 and clears its bit.</td></tr>
+        <tr><td>second chance / clock</td><td>FIFO that does not evict a page with reference bit 1, but clears its bit.</td></tr>
       </tbody>
     </table>
   </div>
@@ -376,21 +376,21 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
     const fr = Array(n).fill(null), last = {}, loaded = {}, rb = Array(n).fill(0); let hand = 0, faults = 0; const steps = [];
     ref.forEach((p, t) => {
       let slot = fr.indexOf(p), fault = slot < 0, victim = null, why = '';
-      if (!fault) { rb[slot] = 1; why = `${p} is in frame ${slot}, a hit.${alg === 'clock' ? ' Its reference bit is set.' : ''}`; }
+      if (!fault) { rb[slot] = 1; why = `${p} is in frame ${slot}, so this is a hit.${alg === 'clock' ? ' The hardware sets its reference bit to 1.' : ''}`; }
       else {
         faults++;
         const free = fr.indexOf(null);
-        if (free >= 0) { slot = free; why = `${p} faults. Frame ${slot} is free.`; if (alg === 'clock') hand = (slot + 1) % n; }
-        else if (alg === 'fifo') { slot = fr.reduce((a, q, i) => (loaded[q] < loaded[fr[a]] ? i : a), 0); victim = fr[slot]; why = `${p} faults. ${victim} has been in memory longest (loaded at reference ${loaded[victim] + 1}), so it goes.`; }
-        else if (alg === 'lru') { slot = fr.reduce((a, q, i) => (last[q] < last[fr[a]] ? i : a), 0); victim = fr[slot]; why = `${p} faults. ${victim} was used least recently (at reference ${last[victim] + 1}), so it goes.`; }
+        if (free >= 0) { slot = free; why = `${p} is not in memory. Frame ${slot} is free, so the OS loads the page there.`; if (alg === 'clock') hand = (slot + 1) % n; }
+        else if (alg === 'fifo') { slot = fr.reduce((a, q, i) => (loaded[q] < loaded[fr[a]] ? i : a), 0); victim = fr[slot]; why = `${p} is not in memory. ${victim} has been in memory for the longest time (since reference ${loaded[victim] + 1}), so it is evicted.`; }
+        else if (alg === 'lru') { slot = fr.reduce((a, q, i) => (last[q] < last[fr[a]] ? i : a), 0); victim = fr[slot]; why = `${p} is not in memory. ${victim} has been unused for the longest time (since reference ${last[victim] + 1}), so it is evicted.`; }
         else if (alg === 'opt') {
           const nxt = (q) => { const k = ref.indexOf(q, t + 1); return k < 0 ? Infinity : k; };
           slot = fr.reduce((a, q, i) => (nxt(q) > nxt(fr[a]) ? i : a), 0); victim = fr[slot];
-          why = `${p} faults. The next uses are ${fr.map((q) => `${q}→${nxt(q) === Infinity ? 'never' : nxt(q) + 1}`).join(', ')}. ${victim} is needed farthest in the future, so it goes.`;
+          why = `${p} is not in memory. The next uses are ${fr.map((q) => `${q}→${nxt(q) === Infinity ? 'never' : nxt(q) + 1}`).join(', ')}. ${victim} has the latest next use, so it is evicted.`;
         } else {
           const cleared = []; while (rb[hand]) { rb[hand] = 0; cleared.push(fr[hand]); hand = (hand + 1) % n; }
           slot = hand; victim = fr[slot]; hand = (hand + 1) % n;
-          why = `${p} faults. ${cleared.length ? `The hand clears the bits of ${cleared.join(', ')} (second chances), then` : 'The hand'} finds ${victim} with bit 0 and replaces it.`;
+          why = `${p} is not in memory. ${cleared.length ? `The hand passes ${cleared.join(', ')} and clears the reference bits, and then` : 'The hand'} finds ${victim} with bit 0, so ${victim} is evicted.`;
         }
         fr[slot] = p; loaded[p] = t; rb[slot] = 1;
       }
@@ -418,7 +418,7 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
       $('#rp-extra').innerHTML = alg === 'lru' ? `<div class="stackv"><span class="sub-lab" style="margin:0 6px 0 0">LRU stack</span>${cur.stack.map((q) => `<span class="s">${q}</span>`).join('')}<span class="muted small">← least recent, the next victim</span></div>` : alg === 'clock' ? `<div class="stackv"><span class="sub-lab" style="margin:0 6px 0 0">reference bits</span>${cur.fr.map((q, i) => `<span class="s" style="${i === cur.hand ? 'border-color:var(--cz)' : ''}">${q == null ? '·' : q}:${cur.rb[i]}</span>`).join('')}<span class="muted small">hand at frame ${cur.hand}</span></div>` : '';
       const all = ALGS.map(([k, nm]) => [k, nm, sim(R, n, k).faults]), mx = Math.max(...all.map((a) => a[2]), 1);
       $('#rp-cmp').innerHTML = all.map(([k, nm, f]) => `<div class="b${k === alg ? ' on' : ''}"><span>${nm}</span><span class="track"><span class="fill" style="width:${(f / mx * 100).toFixed(1)}%"></span></span><span class="v">${f}</span></div>`).join('');
-      $('#rp-out').innerHTML = t < 0 ? `<b>${ALGS.find((a) => a[0] === alg)[1]} takes ${faults} page faults</b> on ${R.length} references with ${n} frame${n > 1 ? 's' : ''}. Press "Step" to replay one reference at a time.` : `Reference ${t + 1} of ${R.length}. ${cur.why} <b>${sofar}</b> faults so far.`;
+      $('#rp-out').innerHTML = t < 0 ? `<b>${ALGS.find((a) => a[0] === alg)[1]} causes ${faults} page faults</b> on ${R.length} references with ${n} frame${n > 1 ? 's' : ''}. Press "Step" to go through the references one at a time.` : `Reference ${t + 1} of ${R.length}. ${cur.why} <b>${sofar}</b> faults so far.`;
       $('#rp-prev').disabled = t <= 0; $('#rp-next').disabled = t === R.length - 1;
     }
     $('#rp-a').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) { alg = b.dataset.a; render(); } });
@@ -450,8 +450,8 @@ table.rg tr.f td { border: 0; background: none; color: var(--cd); font-weight: 7
         fs.forEach((f, i) => { const up = i > 0 && f > fs[i - 1]; svg.appendChild(el('circle', { cx: X(i + 1), cy: Y(f) + (di - 1.5) * 1.5, r: up ? 6 : 3.5, style: `fill:var(${COL[k]})${up ? ';stroke:var(--ink);stroke-width:1.5' : ''}` })); });
         svg.appendChild(el('text', { x: 548, y: 30 + di * 16, class: 'lbl', style: `font-size:11px;fill:var(${COL[k]})` }, nm));
       });
-      const ups = data.flatMap(([k, nm, fs]) => fs.map((f, i) => (i && f > fs[i - 1] ? `${nm} takes ${fs[i - 1]} faults with ${i} frames but ${f} with ${i + 1}` : null)).filter(Boolean));
-      $('#bl-out').innerHTML = ups.length ? `<b class="bad">Anomaly.</b> ${ups.join('. ')}. The big dots mark it. Note that LRU and OPT never rise.` : 'There is no anomaly on this string. Every curve is non-increasing. The anomaly needs a special string, and LRU and OPT can never show it.';
+      const ups = data.flatMap(([k, nm, fs]) => fs.map((f, i) => (i && f > fs[i - 1] ? `${nm} has ${fs[i - 1]} faults with ${i} frames but ${f} with ${i + 1}` : null)).filter(Boolean));
+      $('#bl-out').innerHTML = ups.length ? `<b class="bad">Anomaly.</b> ${ups.join('. ')}. The large dots mark these points. The curves of LRU and OPT never go up.` : 'There is no anomaly on this string. No curve goes up when the number of frames grows. With FIFO and Clock, the anomaly appears only for some strings. With LRU and OPT, it never appears.';
     }
     $('#bl-s').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (b) { which = b.dataset.s; render(); } });
     $('#bl-reset').addEventListener('click', () => { which = 'bel'; render(); });

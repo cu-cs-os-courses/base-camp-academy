@@ -58,7 +58,7 @@
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 15 · Interactive notes</div>
     <h1>Memory as a <span class="accent">cache</span> of the disk</h1>
-    <p class="lede">In Lecture 14, every page of a process is mapped to a frame. However, most pages are not used most of the time. If RAM holds only the pages that a process is actually using, and the OS fetches the other pages from disk when they are first touched, the address space can be far larger than physical memory. In this lecture, we discuss how a missing page is fetched, what it costs, how fork avoids copying at all, and what happens when memory fills up.</p>
+    <p class="lede">In Lecture 14, every page of a process is in a frame. However, a process does not use most of its pages most of the time. The OS can keep only the pages in use in RAM, and load any other page from disk when the process first accesses it. The address space can then be much larger than physical memory. In this lecture, you will learn how the OS loads a missing page, how much time this takes, how fork() avoids copying pages, and what the OS does when no frame is free.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">pages, frames, page tables, valid bits</span><span>from Lecture 14.</span>
     </div>
@@ -95,16 +95,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Demand paging</h2>
-    <p class="ch-lede">Load only what you need, when you need it.</p>
+    <p class="ch-lede">With demand paging, the OS loads a page into memory only when the process needs it.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>Not every page needs to be in RAM</h3>
     <div class="prose">
       <ul>
-        <li>Processes and their page tables can be large. Keeping all of them in memory costs a lot of RAM. The key observation is that <strong>not all pages of a logical address space need to be in memory</strong> at once.</li>
-        <li>At the extreme, the OS keeps only the page that the PC is executing in, and it fetches every other page from disk just before the page is used. This approach works. However, it is far too slow, because it needs a disk read every time execution moves to another page.</li>
-        <li>Therefore, the OS keeps a <em>subset</em> of the pages of the process in memory. Specifically, it treats memory as a <strong>cache</strong> of the most frequently or most recently used pages, and it loads a page only when the page is needed.</li>
+        <li>Processes and their page tables can be large, so keeping all of them in memory costs a lot of RAM. However, a process uses only some of its pages at any time, so <strong>not all pages of a logical address space need to be in memory</strong> at once.</li>
+        <li>In the extreme case, the OS keeps only the page that contains the current instruction, and loads every other page from disk just before it is used. This works, but it is far too slow, because it needs a disk read every time execution moves to another page.</li>
+        <li>Therefore, the OS keeps a <em>subset</em> of the pages in memory. It uses memory as a <strong>cache</strong> for the pages that are used most frequently or most recently, and it loads any other page only when the page is needed.</li>
       </ul>
     </div>
   </div>
@@ -113,13 +113,13 @@
     <h3><span class="sec-no">0.2</span>Locality of reference</h3>
     <div class="two-up">
       <div class="prose">
-        <p>A cache works only if the program cooperates. Most programs exhibit <strong>locality of reference</strong>. In other words, a page referenced recently is likely to be referenced again soon.</p>
+        <p>A cache helps only if a program uses the same pages again. Most programs do, because a page that was referenced recently is likely to be referenced again soon. This is called <strong>locality of reference</strong>.</p>
         <ul>
-          <li>Loops run through the same instructions again and again.</li>
-          <li>Branches keep returning to the same code.</li>
-          <li>Execution is mostly linear. The next instruction is usually right after the last one, not a random jump.</li>
+          <li>A loop runs the same instructions again and again.</li>
+          <li>Branches often go back to the same code.</li>
+          <li>Execution is mostly linear, so the next instruction is usually right after the current one and in the same page.</li>
         </ul>
-        <p>As a result, execution mostly revisits pages that are already in memory. The program does not go to disk every time the PC crosses into another page.</p>
+        <p>Because of locality, a process mostly uses pages that are already in memory, and it does not need a disk read every time it moves to another page.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -127,7 +127,7 @@
             <g id="loc-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.1</span>The pages touched over time by a program that runs loops. The program stays in a few pages for long stretches (shape after Silberschatz Fig. 10.21).</figcaption>
+        <figcaption><span class="fno">Fig. 0.1</span>The pages that a program with loops references over time. The program uses the same few pages for a long time before it moves to others (shape after Silberschatz Fig. 10.21).</figcaption>
       </figure>
     </div>
   </div>
@@ -137,8 +137,8 @@
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>With <strong>demand paging</strong>, a page is brought from disk into RAM only when it is referenced. A process can even start with <strong>zero pages</strong> in memory. The first instruction fetch faults in the first page, and later pages come in as execution reaches them.</li>
-          <li>The valid–invalid bit from Lecture 14 now has a second meaning. <em>Invalid</em> can mean "not in this address space" or "legal, but not in memory right now".</li>
+          <li>With <strong>demand paging</strong>, the OS brings a page from disk into RAM only when it is referenced. A process can even start with <strong>zero pages</strong> in memory. Its first instruction fetch causes a fault, and the OS loads the first page. Later pages are loaded when the process references them.</li>
+          <li>The OS marks pages that are not in memory with the valid–invalid bit from Lecture 14. An <em>invalid</em> entry now means that the page is not in this address space, or that it is legal but not in memory right now.</li>
         </ul>
       </div>
       <figure class="fig">
@@ -147,20 +147,20 @@
             <g id="dp-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.2</span>Pages A and C are in memory, but page B is not.</figcaption>
+        <figcaption><span class="fno">Fig. 0.2</span>Pages A and C are in memory, so their entries are valid. Page B is only on disk, so its entry is invalid.</figcaption>
       </figure>
     </div>
   </div>
 
   <div class="sec" id="s0-4">
-    <h3><span class="sec-no">0.4</span>What virtual memory buys</h3>
+    <h3><span class="sec-no">0.4</span>Advantages of virtual memory</h3>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">Bigger than RAM</span>A virtual address space can exceed physical memory. Only the most demanded subset of pages lives in RAM. As such, virtual memory is decoupled from physical memory.</div>
-      <div><span class="tag">More processes</span>Each process occupies only its active pages. Therefore, many more processes fit in memory, and the CPU stays busier.</div>
-      <div><span class="tag">Less to swap</span>Moving a process out means moving only its resident pages, not its whole image.</div>
-      <div><span class="tag">Sparse address spaces</span>A large heap and stack that are mostly empty take no RAM until they are actually touched.</div>
+      <div><span class="tag">Bigger than RAM</span>A virtual address space can be larger than physical memory, because only the pages in use are in RAM. The logical memory that a process sees is separate from physical memory, and its size no longer depends on the size of RAM.</div>
+      <div><span class="tag">More processes</span>Each process needs frames only for its active pages, so many more processes fit in memory. The CPU is then busy more of the time.</div>
+      <div><span class="tag">Less to swap</span>To swap out a process, the OS moves only the pages that are in RAM, not the whole process.</div>
+      <div><span class="tag">Sparse address spaces</span>A heap and a stack can have a large address range that is mostly empty. Pages in this range take no RAM until the process accesses them.</div>
     </div>
-    <p class="prose">That raises two questions, answered below and in Lecture 16. How is a needed page loaded from disk? When no frame is free, which page is replaced?</p>
+    <p class="prose">Two questions remain, and we answer them below and in Lecture 16. How does the OS load a page from disk? When no frame is free, which page does it replace?</p>
   </div>
 
   <div class="ch-nav">
@@ -174,11 +174,11 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>The page fault</h2>
-    <p class="ch-lede">What happens when the MMU finds an invalid bit, and why it must be rare.</p>
+    <p class="ch-lede">What the OS does when the MMU finds an invalid entry, and why this must happen rarely.</p>
   </div>
 
   <div class="sec" id="s1-1">
-    <h3><span class="sec-no">1.1</span>Six steps</h3>
+    <h3><span class="sec-no">1.1</span>The six steps of a page fault</h3>
     <div class="widget" id="pf-w">
       <div class="widget-head"><span class="chip">Step through</span><span class="w-title">Handling a page fault</span><button class="w-reset" type="button" id="pf-reset">Reset</button></div>
       <div class="controls">
@@ -190,14 +190,14 @@
       <div class="readout" id="pf-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
     <div class="prose">
-      <p>We describe each step in more detail below.</p>
+      <p>These are the steps in more detail.</p>
       <ol>
-        <li>The MMU finds the page-table entry invalid and raises a <strong>page fault</strong> to the OS.</li>
-        <li>The OS saves the registers and process state, determines that the exception is a page fault, and jumps to the page-fault handler.</li>
-        <li>The handler checks the reference. If the address is not in the logical address space of the process at all, the access is illegal, namely a <strong>segmentation fault</strong>. If the address is legal but the page is not in RAM, the OS loads the page.</li>
-        <li>The OS finds a free frame and schedules a disk read. <em>Other processes run meanwhile</em>, because the faulting process is blocked, as in any I/O wait.</li>
-        <li>The disk interrupts when the read is done. The page is now in the frame. The OS updates the page table. Specifically, it sets the valid bit and the frame number.</li>
-        <li>The OS <strong>restarts the instruction</strong> that caused the fault. This time, the instruction finds the page and runs as if nothing had happened.</li>
+        <li>The MMU finds that the page-table entry is invalid, so it cannot translate the address. It raises a <strong>page fault</strong> to the OS.</li>
+        <li>The OS saves the registers and the state of the process, determines that the exception is a page fault, and jumps to the page-fault handler.</li>
+        <li>The handler checks the address. If it is not in the logical address space of the process, the access is illegal. This is a <strong>segmentation fault</strong>. If the address is legal but the page is not in RAM, the OS has to load the page.</li>
+        <li>The OS finds a free frame and schedules a disk read into it. The faulting process is blocked, as in any I/O wait, so <em>other processes run in the meantime</em>.</li>
+        <li>The disk sends an interrupt when the read is done. The page is now in the frame, so the OS updates the page-table entry with the frame number and sets the valid bit.</li>
+        <li>The OS <strong>restarts the instruction</strong> that caused the fault. This time, the entry is valid, so the instruction runs normally, and the program does not notice the fault.</li>
       </ol>
     </div>
   </div>
@@ -206,19 +206,19 @@
     <h3><span class="sec-no">1.2</span>Where the page comes from</h3>
     <div class="prose">
       <ul>
-        <li>The page can come from the <strong>file system</strong>, for example the executable file, or from <strong>swap space</strong>, which is a disk area reserved as backing store. Swap is faster, because it needs no file-system lookup and can be laid out contiguously.</li>
-        <li>Pages end up in swap in two ways. First, some systems copy the whole executable into swap when the program starts. Second, when pages are evicted from RAM, they are written to swap rather than back to the file system. As such, the next fault on them is quick.</li>
-        <li>Linux and Windows take an approach in between. Code pages are paged in directly from the executable file. Since code pages are never modified, they are simply dropped when evicted. Only <em>anonymous</em> pages go to swap. These pages, such as the heap and stack, have no file behind them.</li>
+        <li>The OS can read the page from the <strong>file system</strong>, for example from the executable file, or from <strong>swap space</strong>, which is a disk area reserved as backing store. Swap is faster, because the OS does not have to look up a file and can store the pages contiguously.</li>
+        <li>Pages get into swap in two ways. First, some systems copy the whole executable into swap when the program starts. Second, when the OS evicts a page from RAM, it writes the page to swap and not back to the file system, so the next fault on this page is fast.</li>
+        <li>Linux and Windows combine both sources. Code pages are read directly from the executable file. A program never modifies its code pages, so the OS does not have to write them anywhere when it evicts them. Only <em>anonymous</em> pages go to swap. These are pages that do not come from a file, such as the heap and stack.</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s1-3">
-    <h3><span class="sec-no">1.3</span>What it costs</h3>
+    <h3><span class="sec-no">1.3</span>The cost of a page fault</h3>
     <div class="prose">
-      <p>If p is the probability that a memory reference faults, the <strong>effective access time</strong> is</p>
+      <p>A page fault needs a disk read, which is very slow. If p is the probability that a memory reference faults, the average time of a reference, called the <strong>effective access time</strong> (EAT), is</p>
       <div class="formula center">EAT = (1 − p) × memory access + p × page-fault service time</div>
-      <p>The slides use a 10 ns memory read and a 10 ms disk read. With these numbers, p = 0.001 gives about 10 µs, which is <strong>1000× slower</strong> than memory. Keeping EAT within 10% of 10 ns requires p below 10<sup>−7</sup>, namely one fault in ten million references.</p>
+      <p>The slides use a 10 ns memory read and a 10 ms disk read. If p = 0.001, EAT is about 10 µs, which is <strong>1000× slower</strong> than memory. If EAT must stay within 10% of 10 ns, p must be below 10<sup>−7</sup>, which means at most one fault in ten million references.</p>
     </div>
     <div class="widget" id="ea-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Effective access time</span><button class="w-reset" type="button" id="ea-reset">Reset</button></div>
@@ -231,37 +231,37 @@
       </div>
       <div class="readout" id="ea-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">The textbook uses a 200 ns memory access and an 8 ms fault. Try them. With these numbers, p = 0.001 gives about 8.2 µs, which is a 40× slowdown, and a 10% target needs p &lt; 2.5 × 10<sup>−6</sup>. Faster SSDs, with a fault service time of about 0.1 ms, help a lot. However, a fault still costs as much as thousands of memory accesses.</p>
+    <p class="small muted prose read-only">The textbook uses a 200 ns memory access and an 8 ms fault, which you can enter in the widget. With these numbers, p = 0.001 gives about 8.2 µs, which is a 40× slowdown, and a 10% target needs p &lt; 2.5 × 10<sup>−6</sup>. An SSD is faster, with a fault service time of about 0.1 ms. However, one fault still takes as long as thousands of memory accesses.</p>
   </div>
 
   <div class="sec" id="q0">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Restart</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">After a page fault</span></div>
       <div class="quiz-body">
-        <div class="q-text">After the missing page arrives and the page table is fixed, what does the OS do with the faulting instruction?</div>
+        <div class="q-text">The missing page is now in memory, and the OS has updated the page table. What does the OS do with the instruction that caused the fault?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Skipping it would silently lose the access.">Skips it and continues with the next one.</button>
+          <button type="button" class="q-opt" data-why="The instruction did not finish, so the program would continue without the data it needs.">Skips it and continues with the next one.</button>
           <button type="button" class="q-opt" data-ok>Restarts it from the beginning, and this time the page is valid.</button>
-          <button type="button" class="q-opt" data-why="The fault is transparent to the program. Nothing is reported unless the access was illegal.">Returns an error code to the program.</button>
+          <button type="button" class="q-opt" data-why="The program does not know that a page fault happened. The OS reports an error only if the access was illegal.">Returns an error code to the program.</button>
         </div>
-        <div class="q-fb ok">Right. Demand paging is invisible to the program, apart from the delay.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. The program does not notice demand paging, except that the access takes longer.</div>
+        <div class="q-fb no">Not quite. Look at step 6 in §1.1.</div>
       </div>
     </div>
   </div>
 
   <div class="sec" id="q1">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Fault or segfault?</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Page fault or segmentation fault</span></div>
       <div class="quiz-body">
-        <div class="q-text">A program dereferences a pointer into a heap page it allocated but has never touched. What happens?</div>
+        <div class="q-text">A program reads from a heap page that it has allocated but never accessed before. What happens?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The address is legal. Only its frame is missing.">A segmentation fault.</button>
-          <button type="button" class="q-opt" data-ok>A page fault, which the OS handles by giving the page a frame (zero-filled). The program never notices.</button>
-          <button type="button" class="q-opt" data-why="The PTE is invalid, so the MMU cannot complete the access by itself.">Nothing. The MMU handles it without the OS.</button>
+          <button type="button" class="q-opt" data-why="The address is legal, because the program allocated this page. The page only has no frame yet.">A segmentation fault.</button>
+          <button type="button" class="q-opt" data-ok>A page fault, which the OS handles by giving the page a frame (zero-filled). The program does not notice it.</button>
+          <button type="button" class="q-opt" data-why="The page-table entry is invalid, so the MMU cannot translate the address without the OS.">Nothing. The MMU handles it without the OS.</button>
         </div>
-        <div class="q-fb ok">Right. This is the "sparse address space" advantage. An untouched heap costs no RAM.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. This is the advantage of sparse address spaces in §0.4. A heap page takes no RAM until the program accesses it.</div>
+        <div class="q-fb no">Not quite. First decide whether the address is legal.</div>
       </div>
     </div>
   </div>
@@ -277,16 +277,16 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>Copy-on-write</h2>
-    <p class="ch-lede">fork() without copying, until one of the processes writes.</p>
+    <p class="ch-lede">After fork(), the OS copies a page only when one of the processes writes to it.</p>
   </div>
 
   <div class="sec" id="s2-1">
-    <h3><span class="sec-no">2.1</span>Share, then copy on the first write</h3>
+    <h3><span class="sec-no">2.1</span>Copy a page on the first write</h3>
     <div class="prose">
       <ul>
-        <li><strong>Copy-on-write</strong> (COW) lets the parent and the child share the same frames after <code>fork()</code>. The shared pages are marked <em>read-only</em> in both page tables.</li>
-        <li>When either process writes to a shared page, the write faults. The OS copies only that page into a new frame, maps the copy as writable into the page table of the writer, and restarts the write.</li>
-        <li>Only modified pages are ever copied. Therefore, process creation is fast. In the common pattern, in which the child calls <code>exec()</code> right away, almost nothing is copied at all.</li>
+        <li>Copying every page of the parent would be slow. With <strong>copy-on-write</strong> (COW), the parent and the child share the same frames after <code>fork()</code>. The shared pages are marked <em>read-only</em> in both page tables.</li>
+        <li>When either process writes to a shared page, this causes a fault, because the page is read-only. The OS copies only that page into a new frame, maps the copy as writable in the page table of the writer, and restarts the write.</li>
+        <li>The OS copies only the pages that are modified, so creating a process is fast. Often, the child calls <code>exec()</code> right away. In this case, almost nothing is copied.</li>
       </ul>
     </div>
     <div class="widget" id="cw-w">
@@ -304,22 +304,22 @@
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>vfork()</h3>
     <div class="prose">
-      <p><code>vfork()</code> goes further. The parent is <strong>suspended</strong>, and the child runs directly in the address space of the parent, with <em>no copy-on-write, no page-table copy at all</em>. It is designed for a child that immediately calls <code>exec()</code>, and it is very efficient. However, any page that the child modifies before <code>exec()</code> is modified for the parent too. Therefore, the child must do almost nothing but <code>exec()</code>.</p>
+      <p><code>vfork()</code> avoids even more work. The parent is <strong>suspended</strong>, and the child runs directly in the address space of the parent, with <em>no copy-on-write and no copy of the page table</em>. It is designed for a child that immediately calls <code>exec()</code>, and in this case it is very efficient. However, if the child modifies a page before <code>exec()</code>, the page also changes for the parent. Therefore, the child must do almost nothing except call <code>exec()</code>.</p>
     </div>
   </div>
 
   <div class="sec" id="q2">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">How many copies?</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Count the copied pages</span></div>
       <div class="quiz-body">
         <div class="q-text">A process with 1,000 resident pages forks. The child writes to 3 pages and then calls <code>exec()</code>. With copy-on-write, how many pages were copied?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That is an eager fork, with no COW.">1,000</button>
+          <button type="button" class="q-opt" data-why="This is the number for a fork that copies every page immediately, without COW.">1,000</button>
           <button type="button" class="q-opt" data-ok>3</button>
-          <button type="button" class="q-opt" data-why="Each write by the child triggers one copy.">0</button>
+          <button type="button" class="q-opt" data-why="The child writes to 3 shared pages, and each first write causes one copy.">0</button>
         </div>
-        <div class="q-fb ok">Right. Only written pages are copied, and exec() then drops the child's mappings.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. The OS copies only the pages that are written. When the child calls exec(), its old pages are removed from its page table.</div>
+        <div class="q-fb no">Not quite. Try the writes in the widget in §2.1.</div>
       </div>
     </div>
   </div>
@@ -335,20 +335,20 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>When memory is full</h2>
-    <p class="ch-lede">To page in, the OS first pages something else out.</p>
+    <p class="ch-lede">When no frame is free, the OS has to remove one page from memory before it can load another.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>The replacement mechanism</h3>
     <div class="prose">
-      <p>As processes run and demand-page more pages in, the system eventually runs out of free frames. A page fault then needs <strong>page replacement</strong>.</p>
+      <p>Each page fault uses a frame, so the system eventually has no free frames. The next page fault then needs <strong>page replacement</strong>, which means that the OS removes one page to load another.</p>
       <ol>
-        <li>Find the location of the desired page on disk.</li>
-        <li>Find a free frame. (a) If there is one, use it. (b) If not, use a <strong>page-replacement algorithm</strong> to pick a <em>victim</em> frame. (c) <strong>Write the victim to disk if it is dirty</strong>, and update its page-table entry to invalid.</li>
-        <li>Read the desired page into the newly freed frame, and update the page and frame tables.</li>
+        <li>Find where the needed page is on disk.</li>
+        <li>Find a free frame. (a) If there is one, use it. (b) If there is none, use a <strong>page-replacement algorithm</strong> to choose a <em>victim</em> frame, which the OS will free. (c) <strong>Write the victim to disk if it is dirty</strong> (modified in memory), and mark its page-table entry as invalid.</li>
+        <li>Read the needed page into the free frame, and update the page table and the frame table.</li>
         <li>Restart the instruction that caused the fault.</li>
       </ol>
-      <p>Step 2(c) is new compared with plain demand paging. It can double the cost, because a fault may need <strong>two disk operations</strong>, namely a write and then a read.</p>
+      <p>Step 2(c) is new compared with demand paging when a frame is free. It can double the cost of a fault, because the fault may need <strong>two disk operations</strong>, first a write and then a read.</p>
     </div>
   </div>
 
@@ -356,13 +356,13 @@
     <h3><span class="sec-no">3.2</span>The dirty bit</h3>
     <div class="prose">
       <ul>
-        <li>The <strong>dirty</strong> (modify) bit in each page-table entry starts at 0, and the hardware sets it to 1 when the page is written.</li>
-        <li>A clean victim (dirty = 0) need not be written out, because an identical copy is already on disk. In this case, the fault costs only one disk operation, namely the read.</li>
-        <li>Therefore, other things being equal, the OS prefers a clean victim over a dirty one.</li>
+        <li>To know whether a page was modified, each page-table entry has a <strong>dirty</strong> (modify) bit. It starts at 0, and the hardware sets it to 1 when the page is written.</li>
+        <li>If the victim is clean (dirty = 0), the OS does not have to write it, because an identical copy is already on disk. The fault then needs only one disk operation, which is the read.</li>
+        <li>Therefore, if everything else is equal, the OS chooses a clean victim and not a dirty one.</li>
       </ul>
     </div>
     <div class="widget" id="db-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Three frames, dashed = write</span><button class="w-reset" type="button" id="db-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Replacement with three frames (dashed = write)</span><button class="w-reset" type="button" id="db-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Victim choice" id="db-k"><button type="button" data-k="fifo">oldest page (FIFO)</button><button type="button" data-k="clean">oldest clean page first</button></span>
         <button type="button" class="btn" id="db-step">Next reference</button>
@@ -375,7 +375,7 @@
       </div>
       <div class="readout" id="db-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Run both choices. On this string, preferring clean pages saves a write-back. However, it evicts a page that is needed again sooner, which costs an extra fault. As a result, both choices take 11 disk operations. In other words, clean-first is a tiebreaker, not a policy by itself. Lecture 16 discusses how to choose the victim well.</p>
+    <p class="small muted prose read-only">Run both choices. For these references, choosing clean pages first avoids one write-back. However, it evicts a page that is needed again sooner, and this causes one more fault. As a result, both choices take 11 disk operations. Therefore, the dirty bit alone is not a good policy. It only helps to decide between pages that are otherwise equal. Lecture 16 discusses better policies.</p>
   </div>
 
   <div class="sec" id="s3-3">
@@ -384,10 +384,10 @@
       <table class="pt">
         <thead><tr><th>bit</th><th>set by</th><th>used for</th></tr></thead>
         <tbody>
-          <tr><td>valid / invalid</td><td>OS</td><td>Protection and demand paging. An invalid access faults.</td></tr>
-          <tr><td>read / write, or read-only</td><td>OS</td><td>Protection. Writing to a read-only page causes a fault. This is also the trigger for copy-on-write.</td></tr>
-          <tr><td>dirty (modify)</td><td>hardware, on write</td><td>Replacement. Write back only dirty victims.</td></tr>
-          <tr><td>reference (accessed)</td><td>hardware, on any access</td><td>Replacement. It approximates LRU, as in the clock algorithm of Lecture 16.</td></tr>
+          <tr><td>valid / invalid</td><td>OS</td><td>Protection and demand paging. Accessing an invalid page causes a fault.</td></tr>
+          <tr><td>read / write, or read-only</td><td>OS</td><td>Protection. Writing to a read-only page causes a fault. Copy-on-write uses this fault.</td></tr>
+          <tr><td>dirty (modify)</td><td>hardware, on write</td><td>Replacement. The OS writes back a victim only if it is dirty.</td></tr>
+          <tr><td>reference (accessed)</td><td>hardware, on any access</td><td>Replacement. The OS uses it to approximate LRU, as in the clock algorithm of Lecture 16.</td></tr>
         </tbody>
       </table>
     </div>
@@ -395,32 +395,32 @@
 
   <div class="sec" id="q3">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">One or two</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">Count the disk operations</span></div>
       <div class="quiz-body">
         <div class="q-text">No frame is free, and the chosen victim has dirty bit 1. How many disk operations does this page fault need?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The dirty victim must be saved first.">One. Read the new page.</button>
+          <button type="button" class="q-opt" data-why="The victim is dirty, so the copy on disk is old. The OS must write the victim to disk first.">One. Read the new page.</button>
           <button type="button" class="q-opt" data-ok>Two. Write the victim back, then read the new page.</button>
-          <button type="button" class="q-opt" data-why="The dirty bit only decides whether the write-back is needed.">Zero, because of the dirty bit.</button>
+          <button type="button" class="q-opt" data-why="The dirty bit decides only whether the OS has to write the victim. The new page must be read in any case.">Zero, because of the dirty bit.</button>
         </div>
-        <div class="q-fb ok">Right. With a clean victim, it would be one.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. If the victim were clean, one disk operation would be enough.</div>
+        <div class="q-fb no">Not quite. Look at steps 2(c) and 3 in §3.1.</div>
       </div>
     </div>
   </div>
 
   <div class="sec" id="q4">
     <div class="quiz" data-quiz>
-      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The COW trigger</span></div>
+      <div class="quiz-head"><span class="chip">Checkpoint</span><span class="q-title">The bit used by copy-on-write</span></div>
       <div class="quiz-body">
         <div class="q-text">Which page-table bit makes copy-on-write possible?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Dirty records a write after it happens. However, COW needs the write to fault first.">Dirty</button>
+          <button type="button" class="q-opt" data-why="The dirty bit only records that a write happened. With COW, the OS must get control before the write changes the page.">Dirty</button>
           <button type="button" class="q-opt" data-ok>Read-only. The first write to a shared page causes a fault, and the OS copies the page.</button>
-          <button type="button" class="q-opt" data-why="The pages are valid and resident. Only writing is special.">Valid</button>
+          <button type="button" class="q-opt" data-why="The shared pages are valid and in memory, and both processes can read them without a fault. Only a write must cause a fault.">Valid</button>
         </div>
-        <div class="q-fb ok">Right. Protection bits also serve as a mechanism for lazy work.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. The OS uses a protection bit here to delay the copy until it is really needed.</div>
+        <div class="q-fb no">Not quite. Think about which bit makes a write cause a fault.</div>
       </div>
     </div>
   </div>
@@ -442,12 +442,12 @@
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>Only a small fraction of a logical address space needs to be in RAM. Pages are brought in on demand. This works because programs show locality.</li>
-        <li>The virtual address space can be much larger than physical memory, many more processes fit in memory, and sparse regions cost nothing.</li>
-        <li>A page fault transfers control to the OS, which checks legality, finds a frame, reads the page (other processes run meanwhile), fixes the page table, and restarts the instruction.</li>
-        <li>Faults are very expensive. Therefore, the fault rate must be tiny, on the order of 10<sup>−7</sup> for under 10% overhead with the numbers from the slides.</li>
-        <li>Copy-on-write shares pages after fork() and copies only on write. vfork() shares the address space outright.</li>
-        <li>When no frame is free, the OS picks a victim and writes it back if it is dirty. A clean victim saves a disk write.</li>
+        <li>Only a small part of a logical address space needs to be in RAM. The OS loads pages on demand. This works well because programs have locality.</li>
+        <li>The virtual address space can be much larger than physical memory, many more processes fit in memory, and unused parts of an address space take no RAM.</li>
+        <li>On a page fault, the OS checks that the access is legal, finds a frame, reads the page while other processes run, updates the page table, and restarts the instruction.</li>
+        <li>A page fault is very slow compared with a memory access, so faults must be rare. With the numbers from the slides, the fault rate must be about 10<sup>−7</sup> for less than 10% overhead.</li>
+        <li>With copy-on-write, the OS copies a page after fork() only when a process writes to it. With vfork(), the child uses the parent's address space directly.</li>
+        <li>When no frame is free, the OS chooses a victim and writes it back if it is dirty. A clean victim saves a disk write.</li>
       </ul>
     </div>
   </div>
@@ -456,16 +456,16 @@
     <table class="glossary">
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td>virtual memory</td><td>Separating logical memory from physical memory, so the logical space can be larger.</td></tr>
+        <tr><td>virtual memory</td><td>Separating logical memory from physical memory, so that the logical address space can be larger than RAM.</td></tr>
         <tr><td>demand paging</td><td>Loading a page only when it is first referenced.</td></tr>
-        <tr><td>locality of reference</td><td>The tendency to reuse recently referenced pages and their neighbors.</td></tr>
-        <tr><td>page fault</td><td>A fault (Lecture 17) on access to a page whose entry is invalid.</td></tr>
-        <tr><td>swap space / backing store</td><td>The disk area that holds pages not in RAM.</td></tr>
-        <tr><td>effective access time</td><td>(1 − p) × memory time + p × fault time.</td></tr>
-        <tr><td>copy-on-write</td><td>Share pages read-only, and copy a page on its first write.</td></tr>
-        <tr><td>vfork()</td><td>fork where the child borrows the parent's address space until exec.</td></tr>
-        <tr><td>victim</td><td>The page chosen to be evicted.</td></tr>
-        <tr><td>dirty (modify) bit</td><td>Set on write. A clean page need not be written back.</td></tr>
+        <tr><td>locality of reference</td><td>The property that a program is likely to reference recently used pages, and pages near them, again soon.</td></tr>
+        <tr><td>page fault</td><td>A fault (Lecture 17) caused by an access to a page whose entry is invalid.</td></tr>
+        <tr><td>swap space / backing store</td><td>The disk area that holds pages that are not in RAM.</td></tr>
+        <tr><td>effective access time</td><td>The average time of a memory reference, (1 − p) × memory time + p × fault time.</td></tr>
+        <tr><td>copy-on-write</td><td>Sharing pages read-only, and copying a page when a process first writes to it.</td></tr>
+        <tr><td>vfork()</td><td>A fork in which the child uses the parent's address space until it calls exec.</td></tr>
+        <tr><td>victim</td><td>The page that is chosen to be evicted from memory.</td></tr>
+        <tr><td>dirty (modify) bit</td><td>Set when the page is written. A clean page does not have to be written back.</td></tr>
       </tbody>
     </table>
   </div>
@@ -538,13 +538,13 @@
   /* ---------- §1.1 page-fault stepper ---------- */
   (function () {
     const S = [
-      ['The process executes <code>load M</code>. M is on page 2.', []],
-      ['<b>1. Reference.</b> The MMU looks up page 2 in the page table, and the valid bit is <b>i</b>.', [1]],
-      ['<b>2. Fault.</b> An invalid entry raises a page fault to the OS. The handler confirms that the address is legal. Therefore, this is demand paging, not a segfault.', [1, 2]],
-      ['<b>3. The page is on the backing store.</b> The OS finds a free frame (frame 3) and schedules a disk read. The process blocks, and other processes run meanwhile.', [1, 2, 3]],
-      ['<b>4. Bring in the missing page.</b> The disk interrupts when the read is done. Page 2 is now in frame 3.', [1, 2, 3, 4]],
-      ['<b>5. Reset the page table.</b> Entry 2 gets frame 3 and valid bit <b>v</b>.', [1, 2, 3, 4, 5]],
-      ['<b>6. Restart the instruction.</b> <code>load M</code> runs again, and this time the translation succeeds.', [1, 2, 3, 4, 5, 6]],
+      ['The process executes <code>load M</code>. The address M is in page 2.', []],
+      ['<b>1. Reference.</b> The MMU looks up page 2 in the page table, and the entry is marked <b>i</b> (invalid).', [1]],
+      ['<b>2. Fault.</b> Because the entry is invalid, the MMU raises a page fault to the OS. The handler finds that the address is legal, so this is not a segmentation fault, and the OS has to load the page.', [1, 2]],
+      ['<b>3. The page is on the backing store.</b> The OS finds a free frame (frame 3) and schedules a disk read. The process is blocked, and other processes run in the meantime.', [1, 2, 3]],
+      ['<b>4. Bring in the missing page.</b> The disk sends an interrupt when the read is done. Page 2 is now in frame 3.', [1, 2, 3, 4]],
+      ['<b>5. Reset the page table.</b> The OS writes frame 3 into entry 2 and marks the entry <b>v</b> (valid).', [1, 2, 3, 4, 5]],
+      ['<b>6. Restart the instruction.</b> <code>load M</code> runs again, and this time the MMU can translate the address.', [1, 2, 3, 4, 5, 6]],
     ];
     let i = 0;
     function draw() {
@@ -585,7 +585,7 @@
       const eat = (1 - p) * m + p * f, slow = eat / m, need = (tgt * m) / (f - m);
       $('#ea-v').textContent = fmt(eat); $('#ea-v').className = 'big' + (slow > 1 + tgt ? ' bad' : '');
       $('#ea-x').textContent = `= ${slow < 10 ? slow.toFixed(2) : Math.round(slow).toLocaleString()} × memory`;
-      $('#ea-out').innerHTML = `With p = ${p.toExponential(1)}, about one reference in ${Math.round(1 / p).toLocaleString()} faults. To stay within ${Math.round(tgt * 100)}% of memory speed, p must be below <b>${need.toExponential(2)}</b>, that is, one fault in ${Math.round(1 / need).toLocaleString()} references.`;
+      $('#ea-out').innerHTML = `With p = ${p.toExponential(1)}, about one in ${Math.round(1 / p).toLocaleString()} references causes a fault. If the slowdown must be at most ${Math.round(tgt * 100)}%, p must be below <b>${need.toExponential(2)}</b>, which is one fault in ${Math.round(1 / need).toLocaleString()} references.`;
     }
     ['#ea-p', '#ea-m', '#ea-f', '#ea-t'].forEach((s) => $(s).addEventListener('input', render));
     $('#ea-reset').addEventListener('click', () => { $('#ea-p').value = -3; $('#ea-m').value = 10; $('#ea-f').value = 10; $('#ea-t').value = 10; render(); });
@@ -598,10 +598,10 @@
     let map, ref, copies, nextF, log, execd;
     function init() { map = { parent: { A: 1, B: 2, C: 3 }, child: { A: 1, B: 2, C: 3 } }; ref = { 1: 2, 2: 2, 3: 2 }; copies = 0; nextF = 4; log = 'After fork(), both page tables point to the same three frames, all marked read-only.'; execd = false; }
     function write(who, pg) {
-      if (execd && who === 'child') { log = 'The child has exec()ed, so it no longer has these pages.'; return; }
+      if (execd && who === 'child') { log = 'The child has called exec(), so it no longer has these pages.'; return; }
       const f = map[who][pg];
-      if (ref[f] > 1) { const nf = nextF++; ref[f]--; ref[nf] = 1; map[who][pg] = nf; copies++; log = `<b>${who} writes ${pg}.</b> The page is shared and read-only, so the write faults. The OS copies frame ${f} to a new frame ${nf}, maps it writable for the ${who}, and restarts the write.${ref[f] === 1 ? ` Frame ${f} now has one user left, so it becomes writable for that process too.` : ''}`; }
-      else log = `<b>${who} writes ${pg}.</b> Frame ${f} is private to the ${who} and already writable. There is no fault and no copy.`;
+      if (ref[f] > 1) { const nf = nextF++; ref[f]--; ref[nf] = 1; map[who][pg] = nf; copies++; log = `<b>${who} writes ${pg}.</b> The page is shared and read-only, so the write causes a fault. The OS copies frame ${f} to a new frame ${nf}, makes the copy writable for the ${who}, and restarts the write.${ref[f] === 1 ? ` Frame ${f} is now used by only one process, so it becomes writable for that process.` : ''}`; }
+      else log = `<b>${who} writes ${pg}.</b> Frame ${f} is used only by the ${who} and is already writable, so there is no fault and no copy.`;
     }
     function render() {
       $('#cw-btns').innerHTML = ['parent', 'child'].map((w) => `<span>${w} writes</span>${P.map((p) => `<button type="button" class="btn small" data-w="${w},${p}"${execd && w === 'child' ? ' disabled' : ''}>${p}</button>`).join('')}`).join('');
@@ -620,11 +620,11 @@
         });
       });
       frames.forEach((f) => { const owner = Object.entries(map.parent).find(([, v]) => v === f) || (!execd && Object.entries(map.child).find(([, v]) => v === f)); box(svg, 255, FY(f), 90, 22, ref[f] > 1 ? 'dbox' : 'fbox', `frame ${f}, ${owner ? owner[0] : ''}`, 10); });
-      $('#cw-stats').innerHTML = `<span>frames in use <b>${frames.length}</b></span><span>pages copied <b>${copies}</b></span><span>an eager fork would have copied <b>3</b></span>`;
+      $('#cw-stats').innerHTML = `<span>frames in use <b>${frames.length}</b></span><span>pages copied <b>${copies}</b></span><span>a fork without copy-on-write would copy <b>3</b></span>`;
       $('#cw-out').innerHTML = log;
     }
     $('#cw-btns').addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) { const [w, p] = b.dataset.w.split(','); write(w, p); render(); } });
-    $('#cw-exec').addEventListener('click', () => { if (execd) return; Object.values(map.child).forEach((f) => { ref[f]--; if (!ref[f]) delete ref[f]; }); execd = true; log = `<b>The child calls exec().</b> Its old mappings are dropped. ${copies} page${copies === 1 ? ' was' : 's were'} copied in total. The parent's frames are private and writable again. For fork-then-exec, copy-on-write avoids almost all the copying.`; render(); });
+    $('#cw-exec').addEventListener('click', () => { if (execd) return; Object.values(map.child).forEach((f) => { ref[f]--; if (!ref[f]) delete ref[f]; }); execd = true; log = `<b>The child calls exec().</b> The OS removes the old pages from the page table of the child. ${copies} page${copies === 1 ? ' was' : 's were'} copied in total. The frames of the parent are no longer shared, so they are writable again. When a child calls exec() soon after fork(), almost no pages are copied.`; render(); });
     $('#cw-reset').addEventListener('click', () => { init(); render(); });
     init(); render();
   })();
@@ -634,20 +634,20 @@
     const REF = [['1', 'w'], ['2', 'r'], ['3', 'r'], ['1', 'w'], ['4', 'r'], ['2', 'r'], ['5', 'r'], ['3', 'w'], ['1', 'r'], ['6', 'r'], ['2', 'w'], ['4', 'r']];
     const N = 3;
     let k = 'fifo', fr, t, faults, writes, msg, lastIn;
-    function init() { fr = []; t = 0; faults = 0; writes = 0; msg = 'Frames start empty.'; lastIn = null; }
+    function init() { fr = []; t = 0; faults = 0; writes = 0; msg = 'At the beginning, all frames are empty.'; lastIn = null; }
     function step() {
       if (t >= REF.length) return false;
       const [p, op] = REF[t]; let f = fr.find((x) => x.p === p);
-      if (f) { if (op === 'w') f.d = 1; msg = `${p}${op === 'w' ? ' (write)' : ''} hits.`; lastIn = f; }
+      if (f) { if (op === 'w') f.d = 1; msg = `${p}${op === 'w' ? ' (write)' : ''} is already in a frame, so this is a hit.`; lastIn = f; }
       else {
         faults++;
-        if (fr.length < N) { f = { p, d: op === 'w' ? 1 : 0, t }; fr.push(f); msg = `${p} faults into a free frame.`; }
+        if (fr.length < N) { f = { p, d: op === 'w' ? 1 : 0, t }; fr.push(f); msg = `${p} is not in memory, and there is a free frame, so the OS loads it there.`; }
         else {
           let v = fr.slice().sort((a, b) => a.t - b.t)[0];
           if (k === 'clean') { const c = fr.filter((x) => !x.d).sort((a, b) => a.t - b.t)[0]; if (c) v = c; }
           const i = fr.indexOf(v);
           if (v.d) writes++;
-          msg = `${p} faults. Victim ${v.p} is ${v.d ? '<b class="bad">dirty</b>, so write it back, then read ' + p + ' (2 disk operations)' : 'clean, so just read ' + p + ' over it (1 disk operation)'}.`;
+          msg = `${p} is not in memory. The victim ${v.p} is ${v.d ? '<b class="bad">dirty</b>, so the OS writes it back and then reads ' + p + ' (2 disk operations)' : 'clean, so the OS only has to read ' + p + ' into its frame (1 disk operation)'}.`;
           f = { p, d: op === 'w' ? 1 : 0, t }; fr[i] = f;
         }
         lastIn = f;

@@ -98,8 +98,8 @@ table.am td.dcol { color: var(--co); }
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 22 · Interactive notes</div>
-    <h1>Who may do what,<br>to <span class="accent">which</span> object?</h1>
-    <p class="lede">Every mechanism in this course so far, from the mode bit to page tables to file permissions, answers one question on every access, namely whether the access is allowed. In this lecture, we turn that question into a model. Processes run in domains, a matrix specifies what each domain may do to each object, and the OS stores and enforces that matrix. Then we look at how real systems divide privilege, with setuid, roles, labels that the owner cannot override, capabilities that split root into pieces, sandboxes, and the stack inspection of the Java VM.</p>
+    <h1>Domains and the<br>access <span class="accent">matrix</span></h1>
+    <p class="lede">We have already seen several mechanisms that decide whether an access is allowed, such as the mode bit, page tables, and file permissions. In this lecture, we describe all of them with one model. In this model, each process runs in a domain, and a matrix records what each domain may do to each object. You will learn how the OS stores and enforces this matrix. We then look at how real systems limit privilege, using setuid, roles, labels that the owner cannot override, capabilities that divide the power of root into parts, sandboxes, and the stack inspection of the Java VM.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">kernel mode, rings, and file permissions</span><span>from Lectures 2, 20, and 21.</span>
     </div>
@@ -147,16 +147,16 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Goals and principles</h2>
-    <p class="ch-lede">Protection concerns the mechanisms inside the system that ensure each object is used correctly, and only by those allowed to use it. (In contrast, Lecture 23, Security, is about attackers from outside.)</p>
+    <p class="ch-lede">Protection is the set of mechanisms inside the system that make sure each object is used correctly, and only by those who are allowed to use it. (Lecture 23, Security, is about attackers from outside.)</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>The protection problem</h3>
     <div class="prose">
       <ul>
-        <li>In one protection model, a computer is a collection of <strong>objects</strong>. Each object is either hardware (CPU, memory, printers, disks) or software (files, programs, semaphores).</li>
-        <li data-step="1">Each object has a unique name and is accessed through a well-defined set of <strong>operations</strong>. For example, a file supports read, write, and execute, and a semaphore supports wait and signal.</li>
-        <li data-step="2">The <strong>protection problem</strong> is to ensure that each object is accessed correctly, and only by those processes that are allowed to do so.</li>
+        <li>We can model a computer as a collection of <strong>objects</strong>. An object is either hardware (CPU, memory, printers, disks) or software (files, programs, semaphores).</li>
+        <li data-step="1">Each object has a unique name, and a process can access it only through a fixed set of <strong>operations</strong>. For example, a file supports read, write, and execute, and a semaphore supports wait and signal.</li>
+        <li data-step="2">The <strong>protection problem</strong> is to make sure that each object is accessed correctly, and only by the processes that are allowed to access it.</li>
       </ul>
     </div>
   </div>
@@ -164,16 +164,16 @@ table.am td.dcol { color: var(--co); }
   <div class="sec" id="s0-2">
     <h3><span class="sec-no">0.2</span>The principle of least privilege</h3>
     <div class="prose">
-      <p>The guiding principle is that programs, users, and systems get <strong>just enough privilege</strong> to do their tasks.</p>
+      <p>Programs, users, and systems should get <strong>just enough privilege</strong> to do their tasks.</p>
       <ul>
-        <li data-step="1">Properly set permissions limit the damage when an entity has a bug or is abused.</li>
-        <li data-step="1">Privilege can be <strong>static</strong> (for the life of the system or the process) or <strong>dynamic</strong>, changed by the process as needed, as in domain switching and privilege escalation.</li>
-        <li data-step="2"><strong>Compartmentalization</strong> is derived from this principle. It protects each individual system component with its own specific permissions and access restrictions.</li>
+        <li data-step="1">If a program has a bug or an attacker takes control of it, it can do damage only with the permissions it has. Therefore, properly set permissions limit the damage.</li>
+        <li data-step="1">Privilege can be <strong>static</strong>, which means it stays the same for the life of the system or the process. It can also be <strong>dynamic</strong>, which means the process changes it when needed, as in domain switching and privilege escalation.</li>
+        <li data-step="2"><strong>Compartmentalization</strong> applies the same principle to the parts of a system. Each component has its own permissions and access restrictions.</li>
       </ul>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">Key idea</span>
-      <p>The question is not only "can this program do its job?" It is also "what else could it do, if it were buggy or hijacked?" Least privilege keeps the answer to the second question small.</p>
+      <p>First ask what a program needs to do its job. Then ask what else it could do with its permissions if it had a bug or an attacker controlled it. With least privilege, it could do very little else.</p>
     </div>
   </div>
 
@@ -181,10 +181,10 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">0.3</span>Grain, audit, defense in depth</h3>
     <div class="prose">
       <ul>
-        <li><strong>Grain.</strong> Coarse-grained privilege management is simpler. However, least privilege then comes in large chunks. For example, a traditional UNIX process has either the powers of its user or the powers of root. In contrast, fine-grained management (file ACLs, role-based access control) is more complex and has more overhead, but it protects more.</li>
-        <li data-step="1">A protection <strong>domain</strong> can be a user, a process, or even a procedure.</li>
-        <li data-step="2">An <strong>audit trail</strong> records all protection-related activity. The trail helps us understand what happened and why, and catch what should not have happened.</li>
-        <li data-step="3">No single principle is a cure-all. Therefore, we need <strong>defense in depth</strong>, namely several independent layers.</li>
+        <li><strong>Grain.</strong> Coarse-grained privilege management is simple, but it gives privilege in large amounts. For example, a traditional UNIX process has either the powers of its user or the powers of root, even if it needs only one of root's powers. Fine-grained management (file ACLs, role-based access control) is more complex and has more overhead, but it protects more.</li>
+        <li data-step="1">The unit that receives privileges is called a protection <strong>domain</strong>. It can be a user, a process, or even a procedure.</li>
+        <li data-step="2">An <strong>audit trail</strong> records all protection-related activity. We can read it later to understand what happened and why, and to find accesses that should not have happened.</li>
+        <li data-step="3">No single principle stops every problem. Therefore, we use several independent layers, so that the others still work when one fails. This is called <strong>defense in depth</strong>.</li>
       </ul>
     </div>
   </div>
@@ -200,7 +200,7 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Rings and domains</h2>
-    <p class="ch-lede">Hardware rings order privilege in a few large steps. In contrast, protection domains describe privilege object by object.</p>
+    <p class="ch-lede">Hardware rings divide privilege into a few levels. Protection domains are more detailed, because they say what is allowed for each object.</p>
   </div>
 
   <div class="sec" id="s1-1">
@@ -208,18 +208,18 @@ table.am td.dcol { color: var(--co); }
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>Components are ordered by privilege and protected from each other. The kernel runs in one ring, and applications run in another. This separation needs <strong>hardware support</strong> (Lecture 21, §3.3).</li>
-          <li data-step="1"><strong>Gates</strong> transfer control between rings. They include the <code>syscall</code> instruction, and also traps and interrupts.</li>
-          <li data-step="2">Hypervisors needed one more level. ARM added <strong>TrustZone</strong>, a secure world entered only through the <code>SMC</code> (Secure Monitor Call) instruction. TrustZone protects crypto keys and the NFC secure element even from the kernel. Android uses it for its keystore.</li>
+          <li>The components of a system are placed in rings according to their privilege, and the hardware protects the rings from each other. The kernel runs in one ring, and applications run in another. This separation needs <strong>hardware support</strong> (Lecture 21, §3.3).</li>
+          <li data-step="1">Control goes from one ring to another only through a <strong>gate</strong>. The <code>syscall</code> instruction is a gate, and so are traps and interrupts.</li>
+          <li data-step="2">Hypervisors needed one more level. ARM also added <strong>TrustZone</strong>, which is a secure world that can be entered only through the <code>SMC</code> (Secure Monitor Call) instruction. TrustZone protects crypto keys and the NFC secure element even from the kernel, and Android uses it for its keystore.</li>
         </ul>
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 360 300" width="320" role="img" aria-label="MULTICS rings: ring 0 innermost and most privileged; each inner ring's domain includes the outer ones">
+          <svg class="dia" viewBox="0 0 360 300" width="320" role="img" aria-label="MULTICS rings. Ring 0 is innermost and most privileged, and each inner ring's domain includes the outer ones">
             <g id="rings-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 1.1</span>MULTICS rings. For rings i and j with j &lt; i, D<sub>i</sub> ⊆ D<sub>j</sub>. In other words, an inner ring can do everything an outer ring can.</figcaption>
+        <figcaption><span class="fno">Fig. 1.1</span>MULTICS rings. For rings i and j with j &lt; i, D<sub>i</sub> ⊆ D<sub>j</sub>, which means that an inner ring can do everything that an outer ring can do.</figcaption>
       </figure>
     </div>
   </div>
@@ -228,9 +228,9 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">1.2</span>Protection domains</h3>
     <div class="two-up">
       <div class="prose">
-        <p>A process operates inside a <strong>protection domain</strong>, which specifies the resources it may access, namely a set of objects and the operations allowed on each.</p>
-        <p data-step="1">The ability to execute an operation on an object is an <strong>access right</strong>, written <code>&lt;object-name, rights-set&gt;</code>, where the rights-set is a subset of the object's valid operations. A domain is a set of access rights.</p>
-        <p data-step="2">Domains may share rights (O<sub>4</sub> in Fig. 1.2). The association between a process and a domain can be <strong>static</strong> or <strong>dynamic</strong>. If it is dynamic, the process can <em>switch</em> domains. A process should have access only to the objects it currently needs. This is the <strong>need-to-know</strong> principle.</p>
+        <p>Every process runs inside a <strong>protection domain</strong>. The domain says which objects the process may access, and which operations it may use on each of them.</p>
+        <p data-step="1">The permission to execute an operation on an object is called an <strong>access right</strong>. It is written <code>&lt;object-name, rights-set&gt;</code>, where the rights-set is a subset of the valid operations of the object. A domain is a set of access rights.</p>
+        <p data-step="2">Two domains may contain the same right, such as print on O<sub>4</sub> in Fig. 1.2. A process may stay in one domain (<strong>static</strong>) or <em>switch</em> domains while it runs (<strong>dynamic</strong>). Switching is useful because a process should have access only to the objects it currently needs. This is the <strong>need-to-know</strong> principle.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -255,11 +255,11 @@ table.am td.dcol { color: var(--co); }
   <div class="sec" id="s1-3">
     <h3><span class="sec-no">1.3</span>Domains in UNIX</h3>
     <div class="prose">
-      <p>In UNIX, a <strong>domain is a user ID</strong>. There are three ways to switch domains.</p>
+      <p>In UNIX, a <strong>domain is a user ID</strong>, because the user ID of a process decides what the process may access. Switching domains means changing the user ID, and there are three ways to do it.</p>
       <ul>
-        <li data-step="1"><strong>Through the file system</strong>. Each file has a domain bit, the <strong>setuid</strong> bit. When a file with setuid on is executed, the effective user ID of the process becomes the file's <em>owner</em>. When the program finishes, the ID is reset.</li>
-        <li data-step="2"><strong>Through passwords</strong>. The command <code>su</code> switches to another user's domain when that user's password is given.</li>
-        <li data-step="3"><strong>Through commands</strong>. The command <code>sudo cmd</code> runs one command in another domain. It requires that the original domain is allowed to do so (the sudoers file) or that a password is given.</li>
+        <li data-step="1"><strong>Through the file system</strong>. Each file has a bit called the <strong>setuid</strong> bit. When a process executes a file whose setuid bit is on, the effective user ID of the process becomes the <em>owner</em> of the file. When the program finishes, the ID is reset.</li>
+        <li data-step="2"><strong>Through passwords</strong>. The command <code>su</code> switches to the domain of another user if you give the password of that user.</li>
+        <li data-step="3"><strong>Through commands</strong>. The command <code>sudo cmd</code> runs one command in another domain. The original domain must be allowed to do so (the sudoers file), or a password must be given.</li>
       </ul>
     </div>
   </div>
@@ -285,9 +285,9 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">1.5</span>Domains in Android, one user ID per app</h3>
     <div class="prose">
       <ul>
-        <li>Android gives every <strong>application</strong> its own user ID. At install time, the <code>installd</code> daemon assigns the app a distinct UID and GID and a private data directory, <code>/data/data/&lt;appname&gt;</code>, owned by that UID/GID alone.</li>
-        <li data-step="1">As a result, apps get the same separation that UNIX gives separate users. This design is a quick and simple way to get isolation, security, and privacy, because it reuses a mechanism that already existed.</li>
-        <li data-step="2">Android extends this mechanism in two ways. First, a modified kernel allows some operations, such as opening network sockets, only to members of a particular group (<code>AID_INET</code>, GID 3003). Second, some UIDs are marked <strong>isolated</strong>, which blocks them from making RPC requests to all but a bare minimum of services.</li>
+        <li>Android gives every <strong>application</strong> its own user ID. When you install an app, the <code>installd</code> daemon gives it a UID and a GID that no other app has. It also creates a private data directory, <code>/data/data/&lt;appname&gt;</code>, which is owned only by that UID/GID.</li>
+        <li data-step="1">Because each app is a different user, UNIX separates apps in the same way as it separates users. This is a quick and simple way to get isolation, security, and privacy, because the mechanism already existed.</li>
+        <li data-step="2">Android adds two things to this mechanism. First, a modified kernel allows some operations, such as opening network sockets, only to members of a particular group (<code>AID_INET</code>, GID 3003). Second, some UIDs are marked <strong>isolated</strong>, and they can make RPC requests only to a very small number of services.</li>
       </ul>
     </div>
   </div>
@@ -298,11 +298,11 @@ table.am td.dcol { color: var(--co); }
       <div class="quiz-body">
         <div class="q-text"><code>/usr/bin/passwd</code> is owned by root and has the setuid bit set. alice runs it. Which statement is true while it runs?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Only the effective UID changes. The real UID stays alice, and passwd uses it to know whose password to change.">The process's real and effective UIDs are both root.</button>
-          <button type="button" class="q-opt" data-ok>Its effective UID is root, and therefore it may write /etc/shadow. However, its real UID is still alice.</button>
-          <button type="button" class="q-opt" data-why="Setuid changes the rights of this one process for as long as it runs. alice's shell never becomes root.">alice's shell becomes root until she logs out.</button>
+          <button type="button" class="q-opt" data-why="Only the effective UID changes. The real UID is still alice, and passwd reads it to know whose password to change.">The process's real and effective UIDs are both root.</button>
+          <button type="button" class="q-opt" data-ok>Its effective UID is root, so it may write /etc/shadow, but its real UID is still alice.</button>
+          <button type="button" class="q-opt" data-why="Setuid changes the rights of this one process, and only while it runs. alice's shell never becomes root.">alice's shell becomes root until she logs out.</button>
         </div>
-        <div class="q-fb ok">Right. The permission check uses the effective UID, and the program uses the real UID to decide what alice is allowed to ask for.</div>
+        <div class="q-fb ok">Right. The kernel uses the effective UID for the permission check. The program uses the real UID to decide what alice is allowed to ask for.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -319,15 +319,15 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>The access matrix</h2>
-    <p class="ch-lede">If we write the rights of every domain on every object into one table, protection becomes a table lookup.</p>
+    <p class="ch-lede">We can write the rights of every domain on every object into one table. To check an access, the OS then looks up one entry of the table.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Rows are domains, columns are objects</h3>
     <div class="two-up">
       <div class="prose">
-        <p>We view protection as a matrix, in which <strong>rows</strong> are domains, <strong>columns</strong> are objects, and Access(i, j) is the set of operations a process in domain D<sub>i</sub> may invoke on object O<sub>j</sub>.</p>
-        <p data-step="1">If a process in D<sub>i</sub> tries operation <em>op</em> on O<sub>j</sub>, then <em>op</em> must be in Access(i, j). The user who creates an object can define its column.</p>
+        <p>In the access matrix, the <strong>rows</strong> are domains, and the <strong>columns</strong> are objects. The entry Access(i, j) is the set of operations that a process in domain D<sub>i</sub> may use on object O<sub>j</sub>.</p>
+        <p data-step="1">If a process in D<sub>i</sub> tries operation <em>op</em> on O<sub>j</sub>, the OS allows it only if <em>op</em> is in Access(i, j). For example, in Fig. 2.1, a process in D1 can read F1 but cannot write it. The user who creates an object can define its column.</p>
       </div>
       <div class="table-wrap" style="margin:0">
         <table class="am" id="am-static"></table>
@@ -339,13 +339,13 @@ table.am td.dcol { color: var(--co); }
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>Changing the matrix itself</h3>
     <div class="prose">
-      <p>For dynamic protection, the matrix needs operations that add and remove rights, controlled by special rights of their own.</p>
+      <p>In dynamic protection, rights change while the system runs, so there must be operations that add and remove rights in the matrix. Special rights control these operations, because otherwise any domain could give itself any right.</p>
     </div>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">switch</span>We put <strong>domains in the columns</strong> as well. Then <em>switch</em> in (D<sub>i</sub>, D<sub>j</sub>) lets a process move from D<sub>i</sub> to D<sub>j</sub>.</div>
-      <div data-step="1"><span class="tag">copy ( * )</span><code>read*</code> in (D<sub>i</sub>, O<sub>j</sub>) lets D<sub>i</sub> copy <code>read</code> into any other domain's entry in the same column.</div>
-      <div data-step="2"><span class="tag">owner</span><em>owner</em> of O<sub>j</sub> lets D<sub>i</sub> add or remove any right anywhere in column j.</div>
-      <div data-step="3"><span class="tag">control</span><em>control</em> in (D<sub>i</sub>, D<sub>j</sub>) lets D<sub>i</sub> remove rights from row D<sub>j</sub>. Note that copy and owner apply to objects, whereas control applies to domain objects.</div>
+      <div><span class="tag">switch</span>The <strong>domains are also columns</strong> of the matrix. If <em>switch</em> is in (D<sub>i</sub>, D<sub>j</sub>), a process may move from D<sub>i</sub> to D<sub>j</sub>.</div>
+      <div data-step="1"><span class="tag">copy ( * )</span>The star means that the right can be copied. <code>read*</code> in (D<sub>i</sub>, O<sub>j</sub>) lets D<sub>i</sub> copy <code>read</code> into any other domain's entry in the same column.</div>
+      <div data-step="2"><span class="tag">owner</span>If <em>owner</em> is in (D<sub>i</sub>, O<sub>j</sub>), then D<sub>i</sub> owns O<sub>j</sub>. This lets D<sub>i</sub> add or remove any right anywhere in column j.</div>
+      <div data-step="3"><span class="tag">control</span><em>control</em> in (D<sub>i</sub>, D<sub>j</sub>) lets D<sub>i</sub> remove rights from row D<sub>j</sub>. Copy and owner apply to objects, while control applies to domain objects.</div>
     </div>
   </div>
 
@@ -369,12 +369,12 @@ table.am td.dcol { color: var(--co); }
   <div class="sec" id="s2-4">
     <h3><span class="sec-no">2.4</span>Mechanism vs. policy</h3>
     <div class="prose">
-      <p>The access matrix separates <strong>mechanism</strong> from <strong>policy</strong>.</p>
+      <p>The access matrix separates <strong>mechanism</strong>, which is how the rules are enforced, from <strong>policy</strong>, which is what the rules say.</p>
       <ul>
-        <li data-step="1"><em>Mechanism</em>. The OS provides the matrix and its rules. It ensures that only authorized agents change the matrix and that the rules are strictly enforced.</li>
-        <li data-step="2"><em>Policy</em>. Users decide who may access which object, in which mode.</li>
+        <li data-step="1"><em>Mechanism</em>. The OS provides the matrix and its rules. It makes sure that only authorized agents change the matrix and that the rules are strictly enforced.</li>
+        <li data-step="2"><em>Policy</em>. Users decide who may access which object, and in which mode (for example, read or write).</li>
       </ul>
-      <p data-step="3">However, the matrix does not solve the general <strong>confinement problem</strong>, namely guaranteeing that no information held in an object ever leaks out of its execution environment. For example, a domain that is allowed to read a file can always copy what it read somewhere else.</p>
+      <p data-step="3">However, the matrix does not control what a process does with information after reading it. For example, a domain that is allowed to read a file can always copy what it read somewhere else. To guarantee that no information held in an object ever leaks out of its execution environment is called the <strong>confinement problem</strong>, and the matrix does not solve it in general.</p>
     </div>
   </div>
 
@@ -389,21 +389,21 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Implementing the access matrix</h2>
-    <p class="ch-lede">The matrix is huge and mostly empty. There are four ways to store only what matters.</p>
+    <p class="ch-lede">The matrix of a real system is very large, but most of its entries are empty. There are four ways to store only the entries that are not empty.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Four representations</h3>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">1 · Global table</span>The table stores triples <code>&lt;domain, object, rights-set&gt;</code>. For operation M on O<sub>j</sub> in D<sub>i</sub>, the OS searches for <code>&lt;D<sub>i</sub>, O<sub>j</sub>, R<sub>k</sub>&gt;</code> with M ∈ R<sub>k</sub>. This design is simple. However, the table can be too big for memory, and grouping is hard. For example, an object that every domain can read needs an entry per domain.</div>
-      <div data-step="1"><span class="tag">2 · Access lists (per object)</span>Each <strong>column</strong> becomes the object's access-control list (ACL), which holds pairs <code>&lt;domain, rights-set&gt;</code> for every domain with non-empty rights. The list is easily extended with a default set. If M is in the default set, M is also allowed.</div>
-      <div data-step="2"><span class="tag">3 · Capability lists (per domain)</span>Each <strong>row</strong> becomes the domain's capability list, namely objects with the operations allowed on them. An object's name or address in that list is a <strong>capability</strong>. Holding the capability means access is allowed. The list belongs to the domain. However, the domain can never touch it directly, because the OS keeps it, like a "secure pointer".</div>
-      <div data-step="3"><span class="tag">4 · Lock-key</span>This scheme is a compromise. Each object has a list of unique bit patterns, its <strong>locks</strong>, and each domain has a list of <strong>keys</strong>. A process may access the object only if its domain holds a key matching one of the locks.</div>
+      <div><span class="tag">1 · Global table</span>The OS keeps one table of triples <code>&lt;domain, object, rights-set&gt;</code>. When a process in D<sub>i</sub> tries operation M on O<sub>j</sub>, the OS searches for a triple <code>&lt;D<sub>i</sub>, O<sub>j</sub>, R<sub>k</sub>&gt;</code> with M ∈ R<sub>k</sub>. This design is simple, but the table can be too big for memory. It also has no way to group entries, so an object that every domain can read needs one entry per domain.</div>
+      <div data-step="1"><span class="tag">2 · Access lists (per object)</span>Each <strong>column</strong> is stored with its object and is called the access-control list (ACL) of the object. It holds a pair <code>&lt;domain, rights-set&gt;</code> for every domain that has some right on the object. We can also add a default set of rights. An operation M that is in the default set is allowed for every domain.</div>
+      <div data-step="2"><span class="tag">3 · Capability lists (per domain)</span>Each <strong>row</strong> is stored with its domain and is called the capability list of the domain. It holds the objects that the domain can use, with the operations allowed on each. The name or address of an object in this list is called a <strong>capability</strong>, and a process that holds the capability is allowed to access the object. The list belongs to the domain, but the domain can never touch it directly, because the OS keeps it, like a "secure pointer".</div>
+      <div data-step="3"><span class="tag">4 · Lock-key</span>This scheme is between access lists and capability lists. Each object has a list of unique bit patterns, called <strong>locks</strong>, and each domain has a list of bit patterns, called <strong>keys</strong>. A process may access the object only if its domain has a key that matches one of the locks.</div>
     </div>
   </div>
 
   <div class="sec" id="s3-2">
-    <h3><span class="sec-no">3.2</span>Columns or rows?</h3>
+    <h3><span class="sec-no">3.2</span>Compare the representations</h3>
     <div class="widget" id="im-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">The matrix of Fig. 2.1, stored three ways</span><button class="w-reset" type="button" id="im-reset">Reset</button></div>
       <div class="controls">
@@ -424,26 +424,26 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">3.3</span>Comparison, and what real systems do</h3>
     <div class="prose">
       <ul>
-        <li>The <strong>global table</strong> is simple but can be large.</li>
-        <li data-step="1"><strong>Access lists</strong> match how users think ("who may use my file?"). However, the rights of one domain are scattered over many lists. In addition, every access must be checked, which is slow with many objects and rights.</li>
-        <li data-step="2"><strong>Capability lists</strong> keep the rights of one process together. However, <strong>revoking</strong> a right to an object can be inefficient.</li>
-        <li data-step="3"><strong>Lock-key</strong> is effective and flexible. Keys pass freely between domains, and revocation is easy.</li>
+        <li>The <strong>global table</strong> is simple, but it can be large.</li>
+        <li data-step="1"><strong>Access lists</strong> fit the way users think, because a user asks "who may use my file?". However, the rights of one domain are spread over many lists. In addition, the OS must check the list on every access, which is slow when there are many objects and rights.</li>
+        <li data-step="2"><strong>Capability lists</strong> keep all the rights of one process together. However, <strong>revoking</strong> a right to an object can be slow, because the OS has to find this right in the lists of many domains.</li>
+        <li data-step="3"><strong>Lock-key</strong> is effective and flexible. A key can be passed freely from one domain to another. Revocation is easy, because the OS only has to change the lock of the object.</li>
       </ul>
-      <p data-step="4">Most systems <strong>combine</strong> access lists and capabilities. The first access to an object searches its access list. If access is allowed, a capability is created and attached to the process. Later accesses are not checked again. After the last access, the capability is destroyed. UNIX files work exactly this way. The call <code>open()</code> checks the permission bits once, and the <strong>file descriptor</strong> it returns is the capability (Lecture 20).</p>
+      <p data-step="4">Most systems <strong>combine</strong> access lists and capabilities. When a process accesses an object for the first time, the OS searches the access list of the object. If the access is allowed, the OS creates a capability and attaches it to the process. Later accesses use this capability, so the OS does not search the list again. After the last access, the capability is destroyed. UNIX files work exactly this way. The call <code>open()</code> checks the permission bits once, and the <strong>file descriptor</strong> it returns is the capability (Lecture 20).</p>
     </div>
   </div>
 
   <div class="sec" id="s3-4">
     <h3><span class="sec-no">3.4</span>Revoking access rights</h3>
     <div class="prose">
-      <p>Revocation can be <strong>immediate</strong> or delayed, <strong>selective</strong> (some users) or general, <strong>partial</strong> (some rights) or total, <strong>temporary</strong> or permanent.</p>
-      <p data-step="1"><strong>With access lists</strong>, revocation is simple. The OS searches the object's list and deletes the entry. As such, every kind of revocation above is easy.</p>
-      <p data-step="2"><strong>With capabilities</strong>, the capabilities must first be found, because they are spread over the domains that hold them.</p>
+      <p>To revoke a right means to take it away from a domain that already has it. Revocation can be <strong>immediate</strong> or delayed, <strong>selective</strong> (some users) or general, <strong>partial</strong> (some rights) or total, and <strong>temporary</strong> or permanent.</p>
+      <p data-step="1"><strong>With access lists</strong>, revocation is simple. All the rights to an object are in one list, so the OS searches this list and deletes the entry. Every kind of revocation above is easy.</p>
+      <p data-step="2"><strong>With capabilities</strong>, the capabilities for one object are spread over the domains that hold them, so they must be found first. There are four ways to deal with this.</p>
       <ul data-step="2">
-        <li><em>Reacquisition</em>. The OS deletes capabilities periodically. A process must then reacquire them, and the request is refused if its right was revoked.</li>
-        <li><em>Back-pointers</em>. Each object keeps pointers to all its capabilities (MULTICS).</li>
-        <li><em>Indirection</em>. Capabilities point to a global table entry, which points to the object. Revocation deletes the entry (CAL). However, this scheme is not selective.</li>
-        <li><em>Keys</em>. Each capability carries a key that must match the object's master key. Revocation changes the master key. Note that who may create and change keys, the owner or others, is a policy decision.</li>
+        <li><em>Reacquisition</em>. The OS deletes capabilities periodically. A process that still needs one must ask for it again, and the OS refuses if the right has been revoked.</li>
+        <li><em>Back-pointers</em>. Each object keeps pointers to all its capabilities, so the OS can find them and delete them (MULTICS).</li>
+        <li><em>Indirection</em>. A capability points to an entry in a global table, and this entry points to the object. To revoke, the OS deletes the entry (CAL). This scheme is not selective, because every capability that uses the entry stops working.</li>
+        <li><em>Keys</em>. Each capability contains a key, which must match the master key of the object. To revoke, the OS changes the master key, so the old capabilities no longer match. Who may create and change keys, the owner or others, is a policy decision.</li>
       </ul>
     </div>
   </div>
@@ -455,10 +455,10 @@ table.am td.dcol { color: var(--co); }
         <div class="q-text">The owner of <code>grades.csv</code> wants to stop everyone else from reading it, right now. Which representation makes that one quick edit?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>An access list on grades.csv</button>
-          <button type="button" class="q-opt" data-why="The capabilities for grades.csv are scattered over the list of every domain. Therefore, each one must be found first.">Capability lists on the domains</button>
-          <button type="button" class="q-opt" data-why="A global table works. However, it holds every triple in the system. Finding the triples for this object means searching the whole table, unless the table is indexed by object, in which case it is an access list.">A global table</button>
+          <button type="button" class="q-opt" data-why="The capabilities for grades.csv are spread over the lists of all the domains, so each one must be found first.">Capability lists on the domains</button>
+          <button type="button" class="q-opt" data-why="A global table works, but it holds every triple in the system. To find the triples for this object, the OS must search the whole table. If the table is indexed by object, this search is not needed, but then the table is an access list.">A global table</button>
         </div>
-        <div class="q-fb ok">Right. The column is stored in one place. Therefore, revoking by object is one edit (try "revoke all access to F3" in §3.2).</div>
+        <div class="q-fb ok">Right. All the rights to one object are stored in one place, so revoking them is one edit (try "revoke all access to F3" in §3.2).</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -475,16 +475,16 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Beyond user permissions</h2>
-    <p class="ch-lede">UNIX permission bits let each owner decide. However, modern systems add controls that are finer, or that even root cannot override.</p>
+    <p class="ch-lede">With UNIX permission bits, the owner of a file decides who may use it. Modern systems add controls that are more detailed than these bits, or that even root cannot override.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>Role-based access control (RBAC)</h3>
     <div class="prose">
       <ul>
-        <li>Protection can also apply to non-file resources. Oracle Solaris 10 uses <strong>RBAC</strong> to implement least privilege.</li>
-        <li data-step="1">A <strong>privilege</strong> is the right to execute a system call, or to use an option within one. Privileges can be assigned to processes.</li>
-        <li data-step="2">Users are assigned <strong>roles</strong>, which grant privileges and programs. A user enables a role (with a password) to gain its privileges. This scheme resembles the access matrix, with roles in the rows.</li>
+        <li>Protection can also apply to resources that are not files. Oracle Solaris 10 uses <strong>RBAC</strong> to implement least privilege.</li>
+        <li data-step="1">A <strong>privilege</strong> is the right to execute a system call, or to use an option of a system call. Privileges can be assigned to processes.</li>
+        <li data-step="2">Privileges and programs are grouped into <strong>roles</strong>, and roles are assigned to users. A user enables a role (with a password) to get its privileges. This is similar to the access matrix, with roles in the rows.</li>
       </ul>
     </div>
   </div>
@@ -493,22 +493,22 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">4.2</span>Discretionary vs. mandatory access control</h3>
     <div class="prose">
       <ul>
-        <li>Traditionally, operating systems used <strong>discretionary access control (DAC)</strong>, such as UNIX file permissions and Windows ACLs. It is called "discretionary" because owners decide. This is a weakness, because users and admins must act to increase protection.</li>
-        <li data-step="1"><strong>Mandatory access control (MAC)</strong> is stronger, because a policy that <em>even root cannot circumvent</em> makes resources inaccessible except to their intended owners.</li>
-        <li data-step="2">MAC is based on <strong>labels</strong> on objects and on subjects (including processes). When a subject requests an access, the policy decides whether that label may perform that action on that label.</li>
-        <li data-step="3">Modern systems implement both, with MAC as a stronger, optional configuration, such as SELinux, TrustedBSD (used in macOS), Trusted Solaris, and Windows integrity levels (since Vista).</li>
+        <li>Traditionally, operating systems let the owner of an object decide who may access it, as with UNIX file permissions and Windows ACLs. This is called <strong>discretionary access control (DAC)</strong>, because the decision is at the discretion of the owner. This is a weakness, because protection becomes stronger only if users and admins do something about it.</li>
+        <li data-step="1"><strong>Mandatory access control (MAC)</strong> is stronger. The system has a policy that <em>even root cannot circumvent</em>, and this policy makes resources inaccessible except to their intended owners.</li>
+        <li data-step="2">MAC uses <strong>labels</strong>. Every object has a label, and so does every subject (including processes). When a subject requests an access, the policy decides whether the label of the subject may perform this action on the label of the object.</li>
+        <li data-step="3">Modern systems have both, and MAC is a stronger, optional configuration. Examples of MAC are SELinux, TrustedBSD (used in macOS), Trusted Solaris, and Windows integrity levels (since Vista).</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s4-3">
-    <h3><span class="sec-no">4.3</span>Capabilities, slicing up root</h3>
+    <h3><span class="sec-no">4.3</span>Capabilities, dividing the power of root</h3>
     <div class="prose">
       <ul>
-        <li>Hydra and CAP were the first capability-based systems. Linux and Android include a version based on POSIX.1e (a draft that never became a standard).</li>
-        <li data-step="1">This version <strong>slices root's powers into distinct areas</strong>, each one a bit in a bitmap. Setting or masking bits gives fine-grained control over privileged operations.</li>
-        <li data-step="2">There are three bitmaps, <em>permitted</em>, <em>effective</em>, and <em>inheritable</em>, per process or per thread. A process can start with privileges and voluntarily drop them during execution. Once privileges are dropped from the permitted set, they cannot be regained. This design is a direct implementation of least privilege.</li>
-        <li data-step="3">This scheme is an improvement over all-powerful root. However, it is inflexible, because adding a new privilege is hard.</li>
+        <li>Hydra and CAP were the first capability-based systems. Linux and Android have a version based on POSIX.1e (a draft that never became a standard).</li>
+        <li data-step="1">This version <strong>divides root's powers into separate areas</strong>, and each area is one bit in a bitmap. Setting or clearing bits controls exactly which privileged operations are allowed.</li>
+        <li data-step="2">Each process or thread has three bitmaps, called <em>permitted</em>, <em>effective</em>, and <em>inheritable</em>. A process can start with some privileges and drop them while it runs, when it no longer needs them. Once it drops a privilege from the permitted set, it cannot get it back, so this design directly implements least privilege.</li>
+        <li data-step="3">Dividing root's powers is better than a root user who can do everything. However, this scheme is inflexible, because adding a new privilege is hard.</li>
       </ul>
     </div>
   </div>
@@ -533,10 +533,10 @@ table.am td.dcol { color: var(--co); }
   <div class="sec" id="s4-5">
     <h3><span class="sec-no">4.5</span>More protection mechanisms</h3>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">System integrity protection</span>In Apple's macOS 10.11, system files and resources are off limits even to root. Extended file attributes mark binaries to prevent changes and block debugging. Only code-signed kernel extensions load, and, optionally, only code-signed apps run.</div>
-      <div data-step="1"><span class="tag">System-call filtering</span>System-call filtering is a firewall for system calls, and it may also inspect their arguments. Linux implements it with <strong>seccomp-BPF</strong>, in which a process installs a filter program that allows, denies, or kills on each system call.</div>
-      <div data-step="2"><span class="tag">Sandboxing</span>Sandboxing imposes irremovable restrictions early in the startup of a process, before <code>main()</code>. Afterwards, the process cannot reach anything outside its allowed set. Java and .NET implement sandboxing in the VM, and other systems use MAC. Apple's "seatbelt" (macOS 10.5) wrote dynamic profiles in Scheme, down to system-call arguments.</div>
-      <div data-step="3"><span class="tag">Code signing</span>The developer signs the executable with a cryptographic hash. As such, the system can trust that the code is exactly as compiled. If the code changes, the signature is invalid, and some systems refuse to run it. A vendor can also revoke signatures to stop old programs from running.</div>
+      <div><span class="tag">System integrity protection</span>In Apple's macOS 10.11, even root cannot change system files and resources. Binaries are marked with extended file attributes, which prevent changes and block debugging. The system loads only code-signed kernel extensions. It can also be set to run only code-signed apps.</div>
+      <div data-step="1"><span class="tag">System-call filtering</span>System-call filtering works like a firewall for system calls, and it may also inspect their arguments. Linux implements it with <strong>seccomp-BPF</strong>. A process installs a filter program, which allows each system call, denies it, or kills the process.</div>
+      <div data-step="2"><span class="tag">Sandboxing</span>A sandbox restricts a process early in its startup, before <code>main()</code>, and the process cannot remove the restrictions. After that, the process cannot reach anything outside its allowed set. Java and .NET implement sandboxing in the VM, and other systems use MAC. Apple's "seatbelt" (macOS 10.5) used dynamic profiles written in Scheme, which could restrict even system-call arguments.</div>
+      <div data-step="3"><span class="tag">Code signing</span>The developer signs the executable with a cryptographic hash, so the system can check that the code is exactly as compiled. If the code changes, the signature is invalid, and some systems refuse to run it. A vendor can also revoke signatures to stop old programs from running.</div>
     </div>
   </div>
 
@@ -546,11 +546,11 @@ table.am td.dcol { color: var(--co); }
       <div class="quiz-body">
         <div class="q-text"><code>ping</code> must open a raw ICMP socket. What is the least-privilege way to allow that?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Setuid root gives ping every power root has. A bug in ping then means full compromise.">Make ping setuid root.</button>
+          <button type="button" class="q-opt" data-why="Setuid root gives ping every power that root has, so a bug in ping can give an attacker the whole system.">Make ping setuid root.</button>
           <button type="button" class="q-opt" data-ok>Give the ping binary only CAP_NET_RAW.</button>
-          <button type="button" class="q-opt" data-why="CAP_NET_ADMIN is far broader (routing tables, interfaces, firewall) than one raw socket needs.">Give it CAP_NET_ADMIN.</button>
+          <button type="button" class="q-opt" data-why="CAP_NET_ADMIN allows much more (routing tables, interfaces, firewall) than ping needs to open one raw socket.">Give it CAP_NET_ADMIN.</button>
         </div>
-        <div class="q-fb ok">Right. ping gets exactly one slice of root. Check it in §4.4 with the "ping" preset.</div>
+        <div class="q-fb ok">Right. ping gets exactly one of root's powers. Check it in §4.4 with the "ping" preset.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -567,16 +567,16 @@ table.am td.dcol { color: var(--co); }
   <div class="ch-head">
     <div class="ch-no">Chapter 5</div>
     <h2>Language-based protection</h2>
-    <p class="ch-lede">Protection can also be written into the programming language and enforced by its runtime.</p>
+    <p class="ch-lede">Protection can also be written in a programming language and enforced by its runtime.</p>
   </div>
 
   <div class="sec" id="s5-1">
     <h3><span class="sec-no">5.1</span>Protection in the language</h3>
     <div class="prose">
       <ul>
-        <li>Specifying protection in a programming language gives a <strong>high-level description</strong> of policies for allocating and using resources.</li>
-        <li data-step="1">The language implementation can enforce protection in software when hardware-supported checking is unavailable.</li>
-        <li data-step="2">Alternatively, it can interpret the protection specifications into calls on whatever protection the hardware and OS provide.</li>
+        <li>When protection is part of a programming language, the programmer writes a <strong>high-level description</strong> of the policies for allocating and using resources.</li>
+        <li data-step="1">The language implementation can enforce these policies in software when the hardware cannot do the checking.</li>
+        <li data-step="2">It can also translate them into calls to the protection mechanisms that the hardware and the OS provide.</li>
       </ul>
     </div>
   </div>
@@ -585,10 +585,10 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">5.2</span>Protection in Java</h3>
     <div class="prose">
       <ul>
-        <li>The JVM handles protection. When the JVM loads a class, it assigns the class a <strong>protection domain</strong> that specifies which operations it may and may not perform.</li>
-        <li data-step="1">When a library method performs a privileged operation, the JVM <strong>inspects the stack</strong> to ensure that the operation is allowed for every caller that led to it.</li>
-        <li data-step="2">A method can take responsibility with <code>doPrivileged</code>. Stack inspection stops at that frame. Therefore, trusted code can perform a specific privileged operation on behalf of untrusted callers.</li>
-        <li data-step="3">More generally, Java's load-time and run-time checks enforce <strong>type safety</strong>, and classes encapsulate and protect their data and methods from other classes.</li>
+        <li>In Java, the JVM (Java virtual machine) handles protection. When the JVM loads a class, it assigns the class to a <strong>protection domain</strong>, which says what the class may and may not do.</li>
+        <li data-step="1">When a library method performs a privileged operation, the JVM <strong>inspects the stack</strong>, because the method may have been called by untrusted code. The operation is allowed only if every caller that led to it has the permission.</li>
+        <li data-step="2">Trusted code can use <code>doPrivileged</code> to take responsibility for a specific privileged operation. Stack inspection stops at this frame, so the operation can be done for untrusted callers.</li>
+        <li data-step="3">More generally, Java's load-time and run-time checks enforce <strong>type safety</strong>, so a class can encapsulate its data and methods and protect them from other classes.</li>
       </ul>
     </div>
   </div>
@@ -604,7 +604,7 @@ table.am td.dcol { color: var(--co); }
       <div class="widget-body"><div class="frames" id="st-frames"></div></div>
       <div class="readout" id="st-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">After Silberschatz Fig. 17.12. The domains are an untrusted applet (no socket permission), a trusted URL loader (may connect to <code>*.lucent.com:80</code>), and the networking library (any).</p>
+    <p class="small muted prose read-only">After Silberschatz Fig. 17.12. There are three domains. The untrusted applet has no socket permission, the trusted URL loader may connect to <code>*.lucent.com:80</code>, and the networking library may connect to any address.</p>
   </div>
 
   <div class="sec" id="q4">
@@ -614,10 +614,10 @@ table.am td.dcol { color: var(--co); }
         <div class="q-text">On an SELinux system, root runs <code>chmod 777</code> on a file, yet a web-server process still cannot read it. Why?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-why="chmod 777 succeeded, and the permission bits now allow everyone.">chmod silently failed.</button>
-          <button type="button" class="q-opt" data-ok>The permission bits are discretionary. However, SELinux's mandatory policy on the file's label still denies the web server's label.</button>
-          <button type="button" class="q-opt" data-why="Nothing needs refreshing, because the check happens on every open.">The web server must restart to see new permissions.</button>
+          <button type="button" class="q-opt" data-ok>The permission bits are discretionary. SELinux also has a mandatory policy, and this policy still denies the web server's label access to the file's label.</button>
+          <button type="button" class="q-opt" data-why="The web server does not need to restart, because the check happens on every open.">The web server must restart to see new permissions.</button>
         </div>
-        <div class="q-fb ok">Right. Both checks must pass. The owner, even root, controls only the discretionary one.</div>
+        <div class="q-fb ok">Right. Both checks must pass. The owner, and even root, can change only the discretionary one.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -640,16 +640,16 @@ table.am td.dcol { color: var(--co); }
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>Protection ensures that each object is used correctly and only by those allowed to use it. It is guided by least privilege, compartmentalization, audit trails, and defense in depth.</li>
-        <li>Hardware rings order privilege coarsely. In contrast, protection domains (a UNIX user ID, an Android app's UID) describe privilege per object. Setuid, su, and sudo switch domains.</li>
-        <li>The access matrix (domains × objects) is the model. The switch, copy, owner, and control rights let the matrix change safely.</li>
-        <li>The matrix is stored as a global table, access lists (columns), capability lists (rows), or locks and keys. Access lists make revocation easy. In contrast, capabilities make repeated access fast. Real systems combine them (open → file descriptor).</li>
-        <li>RBAC, MAC, POSIX capabilities, SIP, seccomp, sandboxes, and code signing give finer or non-overridable control. The JVM adds stack inspection.</li>
+        <li>Protection makes sure that each object is used correctly and only by those who are allowed to use it. Its main principles are least privilege, compartmentalization, audit trails, and defense in depth.</li>
+        <li>Hardware rings divide privilege into a few levels. Protection domains (a UNIX user ID, an Android app's UID) describe privilege for each object. Setuid, su, and sudo switch domains.</li>
+        <li>The access matrix (domains × objects) is the model of protection. The switch right lets a process change domain, and the copy, owner, and control rights decide who may change the matrix.</li>
+        <li>The matrix is stored as a global table, access lists (columns), capability lists (rows), or locks and keys. Access lists make revocation easy, and capabilities make repeated access fast. Real systems combine them (open → file descriptor).</li>
+        <li>RBAC, MAC, POSIX capabilities, SIP (system integrity protection), seccomp, sandboxes, and code signing give control that is more detailed or that even root cannot override. The JVM adds stack inspection.</li>
       </ul>
     </div>
     <div class="note note-lab" data-step="1">
       <span class="note-tag">In the lab</span>
-      <p>Basecamp 5 shows both layers. Loading your module requires root inside the VM (in capability terms, <code>CAP_SYS_MODULE</code>). After that, whether <code>filetest</code> may open your device is decided only by the permission bits of the <code>/dev</code> node, which form a discretionary access list.</p>
+      <p>You can see two of these mechanisms in Basecamp 5. Loading your module requires root inside the VM (in terms of capabilities, <code>CAP_SYS_MODULE</code>). After that, only the permission bits of the <code>/dev</code> node decide whether <code>filetest</code> may open your device. These bits are a discretionary access list.</p>
     </div>
   </div>
 
@@ -657,17 +657,17 @@ table.am td.dcol { color: var(--co); }
     <table class="glossary">
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
-        <tr><td>least privilege</td><td>Give each entity just the rights its task needs.</td></tr>
+        <tr><td>least privilege</td><td>Give each entity only the rights that its task needs.</td></tr>
         <tr><td>protection domain</td><td>A set of access rights <code>&lt;object, rights-set&gt;</code> that a process runs with.</td></tr>
         <tr><td>setuid</td><td>A file bit. Running the file sets the process's effective UID to the file's owner.</td></tr>
         <tr><td>access matrix</td><td>Rows = domains, columns = objects, entries = allowed operations.</td></tr>
-        <tr><td>copy / owner / control / switch</td><td>Rights over the matrix itself, namely copy a right in a column / edit a column / edit a row / change domain.</td></tr>
-        <tr><td>ACL</td><td>Access-control list, which is one object's column.</td></tr>
-        <tr><td>capability</td><td>An unforgeable token naming an object and rights. Holding it grants access.</td></tr>
-        <tr><td>lock-key</td><td>Objects hold locks and domains hold keys. Access is granted if a key matches a lock.</td></tr>
-        <tr><td>RBAC</td><td>Role-based access control, in which privileges come with roles that users enable.</td></tr>
+        <tr><td>copy / owner / control / switch</td><td>Rights to change the matrix or the current domain. They allow a domain to copy a right in a column / edit a column / edit a row / change domain.</td></tr>
+        <tr><td>ACL</td><td>Access-control list. It is the column of one object in the matrix.</td></tr>
+        <tr><td>capability</td><td>A token that names an object and rights and cannot be forged. A process that holds it may access the object.</td></tr>
+        <tr><td>lock-key</td><td>Objects hold locks and domains hold keys. Access is allowed if a key matches a lock.</td></tr>
+        <tr><td>RBAC</td><td>Role-based access control. Privileges belong to roles, and users enable the roles assigned to them.</td></tr>
         <tr><td>DAC / MAC</td><td>Owners decide / a system-wide label policy decides, even over root.</td></tr>
-        <tr><td>POSIX capabilities</td><td>Root's powers split into bits (CAP_NET_RAW, CAP_SYS_MODULE, …).</td></tr>
+        <tr><td>POSIX capabilities</td><td>Root's powers divided into bits (CAP_NET_RAW, CAP_SYS_MODULE, …).</td></tr>
         <tr><td>seccomp-BPF</td><td>Linux system-call filtering.</td></tr>
         <tr><td>stack inspection</td><td>The JVM checks every caller on the stack, up to a doPrivileged frame.</td></tr>
       </tbody>
@@ -801,14 +801,14 @@ table.am td.dcol { color: var(--co); }
       if (a[0] === 'op' || a[0] === 'opd') {
         const d = a[0] === 'op' ? me : a[1], op = a[0] === 'op' ? a[1] : a[2], o = a[0] === 'op' ? a[2] : a[3];
         hit = d + '|' + o; ok = has(d, o, op) || has(d, o, op + '*');
-        msg = ok ? `"${op}" is in Access(${d}, ${o}), so it is allowed.` : `Access(${d}, ${o}) does not contain "${op}", so it is <b class="bad">denied</b>.`;
+        msg = ok ? `"${op}" is in Access(${d}, ${o}), so the operation is allowed.` : `Access(${d}, ${o}) does not contain "${op}", so the operation is <b class="bad">denied</b>.`;
       } else if (a[0] === 'sw') {
         hit = me + '|' + a[1]; ok = has(me, a[1], 'switch');
-        msg = ok ? `(${me}, ${a[1]}) holds "switch", so the process now runs in ${a[1]}, with ${a[1]}'s row of rights.` : `(${me}, ${a[1]}) has no "switch", so it is <b class="bad">denied</b>.`;
+        msg = ok ? `(${me}, ${a[1]}) contains "switch", so the process now runs in ${a[1]} and has the rights in row ${a[1]}.` : `(${me}, ${a[1]}) has no "switch", so the switch is <b class="bad">denied</b>.`;
         if (ok) me = a[1];
       } else if (a[0] === 'cp') {
         hit = a[1] + '|' + a[3]; ok = has(a[1], a[3], a[2] + '*');
-        if (ok) { add(a[4], a[3], a[2]); chg = a[4] + '|' + a[3]; msg = `${a[1]} holds ${a[2]}* on ${a[3]}. Therefore, it may copy "${a[2]}" within column ${a[3]}. ${a[4]} gets plain "${a[2]}" (no star), and therefore it cannot pass the right on.`; }
+        if (ok) { add(a[4], a[3], a[2]); chg = a[4] + '|' + a[3]; msg = `${a[1]} has ${a[2]}* on ${a[3]}, so it may copy "${a[2]}" within column ${a[3]}. ${a[4]} gets plain "${a[2]}" without the star, so it cannot copy the right to another domain.`; }
         else msg = `${a[1]} has "${((S[a[1]] || {})[a[3]] || []).join(', ') || 'nothing'}" on ${a[3]}, without the copy star, so the copy is <b class="bad">denied</b>.`;
       } else if (a[0] === 'own' || a[0] === 'ownrm') {
         hit = a[1] + '|' + a[2]; ok = has(a[1], a[2], 'owner');
@@ -816,7 +816,7 @@ table.am td.dcol { color: var(--co); }
         else msg = `${a[1]} is not the owner of ${a[2]}, so the change is <b class="bad">denied</b>.`;
       } else if (a[0] === 'ctl') {
         hit = a[1] + '|' + a[2]; ok = has(a[1], a[2], 'control');
-        if (ok) { del(a[2], a[3], a[4]); rm = a[2] + '|' + a[3]; msg = `${a[1]} holds "control" over ${a[2]}, so it may remove rights from row ${a[2]}.`; }
+        if (ok) { del(a[2], a[3], a[4]); rm = a[2] + '|' + a[3]; msg = `${a[1]} has "control" over ${a[2]}, so it may remove rights from row ${a[2]}.`; }
         else msg = `(${a[1]}, ${a[2]}) has no "control", so the change is <b class="bad">denied</b>.`;
       }
       done[i] = ok; last = { hit, chg, rm, msg };
@@ -827,7 +827,7 @@ table.am td.dcol { color: var(--co); }
       $$('#am-sc [data-k]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.k === k)));
       $('#am-t').innerHTML = matrixHTML(S, sc.cols, sc.doms, Object.assign({ me }, last || {}));
       $('#am-acts').innerHTML = sc.acts.map((a, i) => `<button type="button" data-a="${i}" class="${i in done ? (done[i] ? 'ok' : 'no') : ''}">${label(a)}</button>`).join('');
-      $('#am-out').innerHTML = last ? last.msg : ['A process starts in D1 (◀). Try the operations in order. A domain switch changes which row applies.', 'An asterisk marks the copy right. Try each copy, then check whether D3 can use the right it received.', 'The owner of an object controls its whole column. Other domains cannot touch that column.', 'D2 holds control over D4 (Fig. 17.9). Therefore, D2 can remove rights from the row of D4.'][k];
+      $('#am-out').innerHTML = last ? last.msg : ['A process starts in D1 (◀). Try the operations in order. After a domain switch, the rights of the process come from a different row.', 'The star marks a right that can be copied. Try each copy, then check whether D3 can use the right it received.', 'The owner of an object may change its whole column. Domains that are not the owner may not change it in this way.', 'D2 has control over D4 (Fig. 17.9), so D2 can remove rights from the row of D4.'][k];
     }
     function load(i) { k = i; S = clone(SC[i].M); me = SC[i].me || null; done = {}; last = null; render(); }
     const ctl = Academy.register('s2-3', { steps: 3, readStep: 0, show: load });
@@ -877,9 +877,9 @@ table.am td.dcol { color: var(--co); }
       const cost = `${visited} list${visited === 1 ? '' : 's'} visited · ${scanned} entries scanned`;
       $('#im-stats').innerHTML = `<div class="${visited > 1 ? 'warn' : ''}"><div class="lab">lists touched</div><div class="big">${visited}</div></div><div><div class="lab">entries scanned</div><div class="big">${scanned}</div></div>` + (verdict ? `<div><div class="lab">answer</div><div class="big" style="font-size:20px">${verdict}</div></div>` : '');
       const why = {
-        table: 'The global table is one big table. Therefore, every request scans it (or needs an index on both domain and object).',
-        acl: Q[0] === 'revD' ? 'The rights of D4 are scattered over the list of every object. Therefore, each list must be visited.' : 'The object\'s own list answers the request. Therefore, the lookup goes straight to that column.',
-        cap: Q[0] === 'revO' ? 'Capabilities for F3 may sit in the list of any domain. Therefore, every list must be searched (unless there are back-pointers or indirection).' : 'The domain\'s own list answers the request, because the process already holds its capabilities.',
+        table: 'All triples are in one big table, so every request scans the whole table (or needs an index on both domain and object).',
+        acl: Q[0] === 'revD' ? 'The rights of D4 are spread over the lists of the objects, so the OS must visit every list.' : 'All the rights to this object are in its own list, so the OS reads only this one list.',
+        cap: Q[0] === 'revO' ? 'A capability for F3 may be in the list of any domain, so the OS must search every list (unless there are back-pointers or indirection).' : 'All the capabilities of this domain are in its own list, so the OS reads only this one list.',
       };
       $('#im-out').innerHTML = `${cost}. ${why[R]}`;
     }
@@ -893,12 +893,12 @@ table.am td.dcol { color: var(--co); }
   /* ---------- §1.4 setuid ---------- */
   (function () {
     const S = [
-      { p: 'bash', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> ls -l /etc/shadow /usr/bin/passwd', '-rw-r----- 1 root shadow  1402 /etc/shadow', '-rw<b>s</b>r-xr-x 1 root root  68208 /usr/bin/passwd'], t: 'alice\'s shell runs in alice\'s domain. <code>/etc/shadow</code>, which holds password hashes, is writable only by root. <code>passwd</code> is owned by root and has the <b>setuid</b> bit, which is the <code>s</code> in place of the owner\'s <code>x</code>.' },
-      { p: 'cat', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> cat /etc/shadow', '<span class="er">cat: /etc/shadow: Permission denied</span>'], t: 'An ordinary program started by alice runs as alice. Neither the owner (root) nor the group (shadow) permissions apply to her, and "other" has no permissions. Therefore, access is denied.' },
-      { p: 'passwd', r: 'alice', e: 'root', root: true, l: ['<span class="pr">alice$</span> passwd', 'Changing password for alice.', 'Current password: ········'], t: 'On <code>exec</code> of a setuid file, the kernel sets the <b>effective UID</b> to the file\'s owner, root. The <b>real UID</b> stays alice. passwd uses the real UID to know whose password to change, and it refuses to change the password of anyone else.' },
-      { p: 'passwd', r: 'alice', e: 'root', root: true, l: ['New password: ········', 'passwd: password updated successfully', '<span class="dim">(passwd opened /etc/shadow for writing, checked against euid root → allowed)</span>'], t: 'Permission checks use the effective UID. Therefore, passwd may rewrite <code>/etc/shadow</code>. alice gains this power only through the carefully written code of passwd itself. In other words, this is a controlled domain switch.' },
-      { p: 'bash', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> cat /etc/shadow', '<span class="er">cat: /etc/shadow: Permission denied</span>'], t: 'passwd has exited, and alice\'s shell was never root. Back in alice\'s domain, the file is closed to her again.' },
-      { p: 'sudo → cat', r: 'root', e: 'root', root: true, l: ['<span class="pr">alice$</span> sudo cat /etc/shadow', '[sudo] password for alice: ········', 'root:$y$j9T$…:19000:0:99999:7:::'], t: 'sudo is itself a setuid-root program. It checks the sudoers file to see whether alice is allowed, asks for <em>her</em> password, and then runs one command as root. This command now has all of root\'s power. Therefore, sudoers should grant as little as possible.' },
+      { p: 'bash', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> ls -l /etc/shadow /usr/bin/passwd', '-rw-r----- 1 root shadow  1402 /etc/shadow', '-rw<b>s</b>r-xr-x 1 root root  68208 /usr/bin/passwd'], t: 'alice\'s shell runs in alice\'s domain. The file <code>/etc/shadow</code> holds password hashes, and only root can write it. <code>passwd</code> is owned by root and has the <b>setuid</b> bit, which is the <code>s</code> in place of the owner\'s <code>x</code>.' },
+      { p: 'cat', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> cat /etc/shadow', '<span class="er">cat: /etc/shadow: Permission denied</span>'], t: 'An ordinary program that alice starts runs as alice. She is not the owner (root) and not in the group (shadow), so the "other" permissions apply to her. They are empty, so access is denied.' },
+      { p: 'passwd', r: 'alice', e: 'root', root: true, l: ['<span class="pr">alice$</span> passwd', 'Changing password for alice.', 'Current password: ········'], t: 'When a process calls <code>exec</code> on a setuid file, the kernel sets the <b>effective UID</b> to the owner of the file, which is root here. The <b>real UID</b> is still alice. passwd uses the real UID to know whose password to change, and it refuses to change the password of anyone else.' },
+      { p: 'passwd', r: 'alice', e: 'root', root: true, l: ['New password: ········', 'passwd: password updated successfully', '<span class="dim">(passwd opened /etc/shadow for writing, checked against euid root → allowed)</span>'], t: 'Permission checks use the effective UID, so passwd may rewrite <code>/etc/shadow</code>. alice can use this power only through passwd, which is carefully written to change nothing but her own password. This is a controlled domain switch.' },
+      { p: 'bash', r: 'alice', e: 'alice', l: ['<span class="pr">alice$</span> cat /etc/shadow', '<span class="er">cat: /etc/shadow: Permission denied</span>'], t: 'passwd has exited. alice\'s shell was never root, so a command that she starts now runs in her own domain and cannot read the file.' },
+      { p: 'sudo → cat', r: 'root', e: 'root', root: true, l: ['<span class="pr">alice$</span> sudo cat /etc/shadow', '[sudo] password for alice: ········', 'root:$y$j9T$…:19000:0:99999:7:::'], t: 'sudo is itself a setuid-root program. It checks the sudoers file to see whether alice is allowed, asks for <em>her</em> password, and then runs one command as root. This command has all of root\'s power, so the sudoers file should allow as little as possible.' },
     ];
     let i = 0;
     function show(k) {
@@ -935,7 +935,7 @@ table.am td.dcol { color: var(--co); }
       $$('#cp-pre [data-p]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.p === preset)));
       $('#cp-ops').innerHTML = OPS.map(([n, c]) => { const ok = !c || on.has(c); return `<div class="op ${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✕'}</span><span>${n}</span><span class="need">${c || 'no capability needed'}</span></div>`; }).join('');
       const n = on.size;
-      $('#cp-out').innerHTML = n === CAPS.length ? '<b class="bad">All of root.</b> Any bug in this process can do everything on the list.' : n === 0 ? 'This is an ordinary process, limited to what the permission bits allow.' : `The process holds ${n} of ${CAPS.length} slices of root. If this process is compromised, the attacker gets exactly the green rows and nothing more.`;
+      $('#cp-out').innerHTML = n === CAPS.length ? '<b class="bad">All of root.</b> If this process has a bug, an attacker may be able to do everything on the list.' : n === 0 ? 'This is an ordinary process, limited to what the permission bits allow.' : `The process holds ${n} of ${CAPS.length} parts of root\'s power. If an attacker takes control of this process, the attacker can do what is in the green rows and nothing more.`;
     }
     $('#cp-caps').addEventListener('change', (e) => { const x = e.target.closest('[data-c]'); if (x) { x.checked ? on.add(x.dataset.c) : on.delete(x.dataset.c); render(); } });
     $('#cp-pre').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) { on = new Set(PRE[+b.dataset.p][1]); render(); } });
@@ -966,14 +966,14 @@ table.am td.dcol { color: var(--co); }
       if (!verdict) verdict = 'allow';
       $('#st-frames').innerHTML = '<div class="sub-lab">call stack · top first · checkPermission walks downward</div>' + F.map(([cls, name, code, perm], k) => {
         const r = res[k];
-        const note = r === 'scan' ? 'permits, so continue down' : r === 'stop' ? 'doPrivileged, so stop here, permitted' : r === 'deny' ? 'no permission, so <b>deny</b>' : 'not inspected';
+        const note = r === 'scan' ? 'has permission, so continue down' : r === 'stop' ? 'has permission and uses doPrivileged, so stop here' : r === 'deny' ? 'no permission, so <b>deny</b>' : 'not inspected';
         return `<div class="frame ${r}"><span class="dm ${cls}">${name}<br><span class="muted" style="font-weight:400">socket permission ${perm}</span></span><code>${code}</code><span class="ck">${note}</span></div>`;
       }).join('');
       $('#st-out').innerHTML = verdict === 'allow'
-        ? '<span class="ok">Connection allowed.</span> The trusted URL loader takes responsibility for this one request with doPrivileged, and the loader has permission for the proxy. Note that the applet never gains the permission itself.'
+        ? '<span class="ok">Connection allowed.</span> The trusted URL loader has permission for the proxy, and it takes responsibility for this one request with doPrivileged. Inspection stops there, so the applet is not checked. The applet itself never gets the permission.'
         : call === 'open'
-          ? '<span class="no">SecurityException.</span> The applet calls the networking library directly. Therefore, inspection reaches the applet\'s frame, which has no socket permission.'
-          : '<span class="no">SecurityException.</span> Without doPrivileged, inspection continues past the URL loader down to the applet. Every caller must be permitted. Therefore, the untrusted applet causes the check to fail.';
+          ? '<span class="no">SecurityException.</span> The applet calls the networking library directly, so inspection reaches the applet\'s frame, which has no socket permission.'
+          : '<span class="no">SecurityException.</span> Without doPrivileged, inspection continues past the URL loader down to the applet. Every caller must have the permission, and the untrusted applet does not have it, so the check fails.';
     }
     $('#st-call').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) { call = b.dataset.c; render(); } });
     $('#st-dp').addEventListener('change', render);

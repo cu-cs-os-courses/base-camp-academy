@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>fork, exec, wait · R03</title>
-<meta name="description" content="CSCI 3753 Recitation 03 covers predicting what fork does, how stdio buffers are copied by fork, watching a shell fork, exec and wait with strace, a zombie made from the shell, and Lab01 help.">
+<meta name="description" content="CSCI 3753 Recitation 03. You predict what fork does, see how fork copies stdio buffers, use strace to see how a shell uses fork, exec, and wait, make a zombie from the shell, and get help with Lab01.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -49,11 +49,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 03 · Week 3</div>
-    <h1>One call, <span class="accent">two</span> returns</h1>
-    <p class="lede">Lecture 03 introduced three calls that every process depends on. <code>fork</code> copies a process, <code>exec</code> replaces its program, and <code>wait</code> collects the exit status of a child. In this recitation, you do three things. First, you predict what <code>fork</code> does before you run it. Second, you watch a shell use all three calls. Third, you make a zombie without writing any C. Then we hold Lab01 help.</p>
+    <h1>Practice with <span class="accent">fork</span>, exec, and wait</h1>
+    <p class="lede">In Lecture 03, you learned that <code>fork</code> copies a process, <code>exec</code> replaces its program, and <code>wait</code> collects the exit status of a child. In this recitation, you first predict what two small programs with <code>fork</code> print, and then run them. Next, you trace a shell to see how it uses all three calls. You also make a zombie from the shell, without writing any C. The rest of the time is for Lab01 help.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of processes, fork/exec/wait, IPC</div>
-      <div><b>5–25</b>Worked example (predict, run, watch)</div>
+      <div><b>5–25</b>Worked example (predict, run, trace)</div>
       <div><b>25–45</b>Lab01 help (due Sun Jan 31)</div>
       <div><b>45–50</b>Exit ticket</div>
     </div>
@@ -65,7 +65,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <p class="rail-title">Contents</p>
     <a href="#before"><span class="n">0</span>Before you come</a>
     <a href="#a"><span class="n">1</span>Predict, then run</a>
-    <a href="#b"><span class="n">2</span>A shell, traced</a>
+    <a href="#b"><span class="n">2</span>Trace a shell</a>
     <a href="#c"><span class="n">3</span>A zombie</a>
     <a href="#help"><span class="n">4</span>Lab01 help</a>
     <a href="#ticket"><span class="n">5</span>Exit ticket</a>
@@ -77,7 +77,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <nav>
         <a href="#before"><span class="n">0</span>Before you come</a>
         <a href="#a"><span class="n">1</span>Predict, then run</a>
-        <a href="#b"><span class="n">2</span>A shell, traced</a>
+        <a href="#b"><span class="n">2</span>Trace a shell</a>
         <a href="#c"><span class="n">3</span>A zombie</a>
         <a href="#help"><span class="n">4</span>Lab01 help</a>
         <a href="#ticket"><span class="n">5</span>Exit ticket</a>
@@ -92,8 +92,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   </div>
   <div class="sec">
     <ul class="check prose">
-      <li>I have read the Lab01 tutorial, all three parts.</li>
-      <li>I have run <code>make check LAB=01-processes</code> once, even if everything fails.</li>
+      <li>I have read all three parts of the Lab01 tutorial.</li>
+      <li>I have run <code>make check LAB=01-processes</code> once. It is fine if all checks fail.</li>
       <li>I can start a VM with my <code>submit/</code> directory shared at <code>/share</code>.</li>
     </ul>
   </div>
@@ -110,9 +110,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <details class="fold"><summary>What you should see, and why</summary><div class="prose">
       <div class="code"><span class="ln">child:  pid=412  fork returned 0  x=10</span><span class="ln">parent: pid=411  fork returned 412  x=1</span></div>
       <ul>
-        <li><code>fork</code> is called once and <strong>returns twice</strong>. It returns 0 in the child and the child's PID in the parent. Therefore, each copy knows which one it is from this value.</li>
-        <li>The child changes <code>x</code>, but the parent does not see the change. This is because, after <code>fork</code>, the two processes have <strong>separate copies</strong> of all memory.</li>
-        <li>Delete <code>wait(NULL)</code> and run the program several times. The order of the two lines is no longer fixed. Instead, the scheduler decides the order.</li>
+        <li><code>fork</code> is called once and <strong>returns twice</strong>. It returns 0 in the child and the child's PID in the parent, so each process can check this value to find out whether it is the child or the parent.</li>
+        <li>The child sets <code>x</code> to 10, but the parent still prints 1, because after <code>fork</code> the two processes have <strong>separate copies</strong> of all memory.</li>
+        <li>Delete <code>wait(NULL)</code> and run the program several times. The two lines can now appear in either order, because the parent does not wait for the child and the scheduler decides which process runs first.</li>
       </ul>
     </div></details>
     <div class="two-up" style="margin-top:1.2em">
@@ -125,12 +125,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
             <g id="buf-g"></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 1</span>fork copies user memory, and the stdio buffer is in user memory.</figcaption>
+        <figcaption><span class="fno">Fig. 1</span>The stdio buffer is in user memory, so fork copies it with the rest of the memory.</figcaption>
       </figure>
     </div>
     <details class="fold"><summary>What you should see, and why</summary><div class="prose">
-      <p>The program prints <code>AB</code> twice. <code>printf("A")</code> runs once. However, it only puts <code>A</code> in the stdio <strong>buffer</strong>, which lives in the memory of the process. <code>fork</code> copies that memory, including the buffer, and each process flushes its own copy when it exits.</p>
-      <p>Change the call to <code>printf("A\n")</code>. On the terminal, <code>A</code> now prints once. This is because a terminal is <em>line-buffered</em>, and therefore the newline flushes the buffer before the fork. Now run <code>./fork2 &gt; out.txt; cat out.txt</code>. It prints twice again, because a file is <em>fully buffered</em>. Remember this when Lab01 warns you about buffering.</p>
+      <p>The program prints <code>AB</code> twice. <code>printf("A")</code> runs only once, but it does not print the letter immediately. It puts <code>A</code> in the stdio <strong>buffer</strong>, which is in the memory of the process. <code>fork</code> copies this memory, so the child gets its own copy of the buffer. Each process then adds B to its own buffer and flushes (prints) it when it exits.</p>
+      <p>Change the call to <code>printf("A\n")</code>. On the terminal, <code>A</code> is now printed once. Output to a terminal is <em>line-buffered</em>, which means that a newline flushes the buffer, so the buffer is already empty at the time of the fork. Now run <code>./fork2 &gt; out.txt; cat out.txt</code>. This time, the file contains A twice. Output to a file is <em>fully buffered</em>, so a newline does not flush the buffer. The Lab01 tutorial has a warning about buffering, and this is the reason for it.</p>
     </div></details>
   </div>
 </section>
@@ -138,17 +138,17 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <section class="chapter" id="b">
   <div class="ch-head">
     <div class="ch-no">Part 2 · follow along</div>
-    <h2>A shell, traced</h2>
+    <h2>Trace a shell</h2>
   </div>
   <div class="sec">
     <div class="code"><span class="ln">strace -o /tmp/f.txt -f -e trace=clone,execve,wait4,exit_group bash -c '/bin/true; /bin/false; echo $?'</span><span class="ln">cat /tmp/f.txt</span></div>
     <div class="code"><span class="ln">195   clone(…)                          = 196</span><span class="ln">195   wait4(-1,  &lt;unfinished ...&gt;</span><span class="ln hl">196   execve("/bin/true", ["/bin/true"], …) = 0</span><span class="ln hl">196   exit_group(0)                     = ?</span><span class="ln">195   &lt;... wait4 resumed&gt;[{WIFEXITED(s) &amp;&amp; WEXITSTATUS(s) == 0}], 0, NULL) = 196</span><span class="ln">195   --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=196, …} ---</span><span class="ln">195   clone(…)                          = 197</span><span class="ln">195   wait4(-1,  &lt;unfinished ...&gt;</span><span class="ln hl">197   execve("/bin/false", ["/bin/false"], …) = 0</span><span class="ln hl">197   exit_group(1)                     = ?</span><span class="ln">195   &lt;... wait4 resumed&gt;[{WIFEXITED(s) &amp;&amp; WEXITSTATUS(s) == 1}], 0, NULL) = 197</span><span class="ln"><span class="c">… (a few lines shortened; your PIDs differ)</span></span></div>
     <div class="prose">
       <ul>
-        <li><code>clone</code> is the system call behind <code>fork</code> in Linux. Specifically, the C library function <code>fork()</code> calls it. <code>-f</code> makes strace follow the children. Each line starts with the PID that made the call. <code>-o</code> keeps the trace out of the shell's own output.</li><li><code>&lt;unfinished ...&gt;</code> … <code>resumed</code> means that the parent blocks in <code>wait4</code> while the child runs.</li>
-        <li>For each command, the shell forks. The <strong>child</strong> calls <code>execve</code> and becomes <code>/bin/true</code>. The <strong>parent</strong> waits in <code>wait4</code> and gets back the exit status, first 0 and then 1.</li>
-        <li><code>echo</code> is built into the shell. Therefore, it needs no fork at all.</li>
-        <li>You may also see <code>--- SIGCHLD … ---</code> lines. These lines show the kernel <strong>signaling</strong> the shell that a child finished. Signals are one of the IPC mechanisms from Thursday.</li>
+        <li><code>clone</code> is the system call that the C library function <code>fork()</code> uses in Linux, so each fork appears as clone in the trace. <code>-f</code> makes strace also trace the children, and each line starts with the PID of the process that made the call. <code>-o</code> writes the trace to a file, so it is not mixed with the output of the shell.</li><li><code>&lt;unfinished ...&gt;</code> … <code>resumed</code> means that the call did not return immediately. Here, the parent is blocked in <code>wait4</code> while the child runs.</li>
+        <li>The shell forks once for each of the two commands. The <strong>child</strong> calls <code>execve</code> to run the command, for example <code>/bin/true</code>. The <strong>parent</strong> waits in <code>wait4</code> and gets the exit status of the child, which is 0 for the first command and 1 for the second.</li>
+        <li><code>echo</code> is built into the shell, so the shell runs it without a fork.</li>
+        <li>A line with <code>--- SIGCHLD … ---</code> shows that the kernel sent a <strong>signal</strong> to the shell because a child has finished. Signals are one of the IPC mechanisms from Thursday.</li>
       </ul>
     </div>
   </div>
@@ -157,12 +157,12 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <section class="chapter" id="c">
   <div class="ch-head">
     <div class="ch-no">Part 3 · follow along</div>
-    <h2>A zombie, without writing C</h2>
+    <h2>Make a zombie without writing C</h2>
   </div>
   <div class="sec">
     <div class="code"><span class="ln">bash -c 'sleep 2 &amp; exec sleep 60' &amp;</span><span class="ln">sleep 3; ps -o pid,ppid,stat,comm --ppid $!</span><span class="ln">kill %1                 <span class="c"># clean up</span></span></div>
     <div class="prose">
-      <p>bash starts <code>sleep 2</code> in the background. Then it <code>exec</code>s itself into <code>sleep 60</code>, a program that never calls <code>wait</code>. When <code>sleep 2</code> exits, it cannot disappear, because nobody has collected its exit status yet. <code>ps</code> shows it in state <strong>Z</strong>. In other words, it is a <strong>zombie</strong>, a process that is dead but still in the process table.</p>
+      <p>bash starts <code>sleep 2</code> in the background, so bash is its parent. Then bash uses <code>exec</code> to replace its own program with <code>sleep 60</code>, which never calls <code>wait</code>. When <code>sleep 2</code> exits, its parent does not collect the exit status, so the kernel has to keep the entry in the process table. A process that has terminated but is still in the process table is called a <strong>zombie</strong>, and <code>ps</code> shows it in state <strong>Z</strong>.</p>
     </div>
   </div>
 </section>
@@ -171,20 +171,20 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 4</div>
     <h2>Lab01 help</h2>
-    <p class="ch-lede">Lab01 is due Sunday, Jan 31. Bring your failing checks.</p>
+    <p class="ch-lede">Lab01 is due Sunday, Jan 31. Bring the checks that fail.</p>
   </div>
   <div class="sec">
     <div class="code"><span class="ln"><span class="c"># repository root, on the laptop</span></span><span class="ln">SHARE=$PWD/labs/01-processes/submit env/run.sh</span><span class="ln"><span class="c"># in the VM</span></span><span class="ln">cd /share</span><span class="ln">gcc -Wall -Werror -O2 -o /tmp/spawn spawn.c &amp;&amp; /tmp/spawn /bin/echo hi</span><span class="ln">bash ptree.sh $$</span></div>
     <div class="prose">
       <ul>
-        <li>The manual pages <a href="https://man7.org/linux/man-pages/man2/fork.2.html" target="_blank" rel="noopener">fork(2)</a>, <a href="https://man7.org/linux/man-pages/man3/exec.3.html" target="_blank" rel="noopener">exec(3)</a>, and <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a> answer most questions. The VM has no manual pages. Therefore, these links go to their online copies. Note that <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a> documents <code>WIFEXITED</code> and <code>WEXITSTATUS</code>.</li>
-        <li>Use <code>strace -f</code> on your own <code>spawn</code>, as in Part 2, to see which calls it actually makes.</li>
-        <li>Part 1 above is a reminder about <strong>buffers</strong>. Keep it in mind when you print before a <code>fork</code> or a <code>sleep</code>.</li>
+        <li>The manual pages <a href="https://man7.org/linux/man-pages/man2/fork.2.html" target="_blank" rel="noopener">fork(2)</a>, <a href="https://man7.org/linux/man-pages/man3/exec.3.html" target="_blank" rel="noopener">exec(3)</a>, and <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a> answer most questions. The VM has no manual pages, so these links go to the online copies. <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a> documents <code>WIFEXITED</code> and <code>WEXITSTATUS</code>.</li>
+        <li>To see which system calls your own <code>spawn</code> makes, run it with <code>strace -f</code>, as in Part 2.</li>
+        <li>If your program prints before a <code>fork</code> or a <code>sleep</code>, remember from Part 1 that the output may still be in the <strong>buffer</strong>.</li>
       </ul>
     </div>
     <div class="note note-key">
       <span class="note-tag">How to ask a good question</span>
-      <p>Show the failing check, what your program printed, and what you already tried. TAs point you to a manual page, a demo from today, or a debugging step. However, they do not write your lab.</p>
+      <p>Show the failing check, what your program printed, and what you already tried. The TA will point you to a manual page, a demo from today, or a debugging step, but will not write your lab.</p>
     </div>
   </div>
 </section>
@@ -193,7 +193,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 5</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">The exit ticket is not graded. Answer each question, then check it.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question, and then check your answer.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
@@ -201,11 +201,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">How many lines does this print? <code>fork(); fork(); printf("hi\n");</code></div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Each fork doubles the number of processes that run the rest of the code.">2</button>
-          <button type="button" class="q-opt" data-why="The second fork runs in both processes that exist after the first.">3</button>
+          <button type="button" class="q-opt" data-why="Two lines would be correct for one fork. Here the second fork doubles the number of processes again.">2</button>
+          <button type="button" class="q-opt" data-why="After the first fork there are two processes, and both of them run the second fork.">3</button>
           <button type="button" class="q-opt" data-ok>4</button>
         </div>
-        <div class="q-fb ok">Right. 1 process becomes 2 after the first fork. Then each of those 2 forks again, which makes 4.</div>
+        <div class="q-fb ok">Right. After the first fork, there are 2 processes. Each of them calls the second fork, so there are 4 processes, and each prints one line.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -215,10 +215,10 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         <div class="q-text">After <code>pid_t p = fork();</code>, what is <code>p</code> in the child?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>0</button>
-          <button type="button" class="q-opt" data-why="That is what the parent receives.">The child's PID</button>
-          <button type="button" class="q-opt" data-why="The child finds its parent with getppid(). fork returns 0 to the child.">The parent's PID</button>
+          <button type="button" class="q-opt" data-why="fork returns the child's PID to the parent, not to the child.">The child's PID</button>
+          <button type="button" class="q-opt" data-why="The child can get its parent's PID with getppid(), but fork does not return it.">The parent's PID</button>
         </div>
-        <div class="q-fb ok">Right. The child gets 0, the parent gets the child's PID, and −1 means the fork failed.</div>
+        <div class="q-fb ok">Right. fork returns 0 to the child and the child's PID to the parent. It returns −1 if it failed.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -237,9 +237,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
           <tr><td>pid_t fork(void)</td><td>Copy the calling process. It returns 0 in the child, the child's PID in the parent, and −1 on failure.</td></tr>
           <tr><td>exec…()</td><td>Replace the current program. It returns only if it fails.</td></tr>
           <tr><td>wait / waitpid</td><td>Wait for a child to end and collect its status. See <a href="https://man7.org/linux/man-pages/man2/wait.2.html" target="_blank" rel="noopener">wait(2)</a>.</td></tr>
-          <tr><td>getpid() · getppid()</td><td>My PID · my parent's PID.</td></tr>
+          <tr><td>getpid() · getppid()</td><td>The PID of the calling process · the PID of its parent.</td></tr>
           <tr><td>strace -f</td><td>Trace a program and every child it forks.</td></tr>
-          <tr><td>ps -o pid,ppid,stat,comm</td><td>Show chosen columns. <code>STAT</code> is the state (R running or ready, S sleeping, Z zombie).</td></tr>
+          <tr><td>ps -o pid,ppid,stat,comm</td><td>Show only these columns. <code>STAT</code> is the state (R running or ready, S sleeping, Z zombie).</td></tr>
           <tr><td>cmd &amp; · $! · kill %1</td><td>Run in the background · its PID · kill background job 1.</td></tr>
         </tbody>
       </table>

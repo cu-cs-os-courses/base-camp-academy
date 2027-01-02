@@ -43,8 +43,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Recitation 05 · Week 5</div>
-    <h1>Queues that <span class="accent">learn</span>, a clock that is fair</h1>
-    <p class="lede">Lecture 07 goes beyond the textbook algorithms to the ones that real kernels use, and Lecture 08 starts synchronization. In this recitation, you trace a multilevel feedback queue step by step, compute the vruntime of CFS for two nice levels, and watch <code>counter++</code> lose an update on paper. The rest of the session is help with Lab02 and Lab03.</p>
+    <h1>MLFQ, <span class="accent">CFS</span>, and a lost update</h1>
+    <p class="lede">Lecture 07 covers the scheduling algorithms that real kernels use, and Lecture 08 starts synchronization. In this recitation, you practice both on paper. You trace a multilevel feedback queue (MLFQ) step by step, and you compute the vruntime of two tasks with different nice levels under CFS. Then you see how two threads that run <code>counter++</code> can lose an update. The rest of the session is for help with Lab02 and Lab03.</p>
     <div class="agenda">
       <div><b>0–5</b>Recap of MLFQ, CFS, and races</div>
       <div><b>5–25</b>Worked example on MLFQ, vruntime, and a lost update</div>
@@ -87,8 +87,8 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="prose">
         <ul>
           <li><b>Q0</b> uses RR with q = 4, <b>Q1</b> uses RR with q = 8, and <b>Q2</b> uses FCFS. New jobs enter Q0.</li>
-          <li>Using a whole quantum <strong>demotes</strong> the job one level.</li>
-          <li>A job that arrives in a higher queue <strong>preempts</strong> a job that runs from a lower queue. The preempted job stays at the head of its queue and keeps the part of its quantum that it has already used.</li>
+          <li>If a job uses its whole quantum, the scheduler <strong>demotes</strong> it, which means that the job moves one level down.</li>
+          <li>If a job arrives in a higher queue while a job from a lower queue is running, the new job <strong>preempts</strong> the running job. The preempted job stays at the head of its queue. The part of the quantum that it has already used still counts, so it gets only the rest when it runs again.</li>
         </ul>
       </div>
       <table class="t">
@@ -115,7 +115,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         </table>
       </div>
       <div class="canvas-wrap"><svg class="dia" id="mq-svg" viewBox="0 0 640 140" width="640" style="min-width:460px" role="img" aria-label="MLFQ timeline with one lane per queue"></svg></div>
-      <p>The turnaround times are 25 for A, 5 for B, 18 for C, and 2 for D. The short jobs B and D finish from Q0, almost as if SJF had picked them. However, the scheduler never knows a burst length. The long job moves down to the bottom queue.</p>
+      <p>The turnaround times are 25 for A, 5 for B, 18 for C, and 2 for D. The short jobs B and D finish in Q0, so the result is similar to SJF. However, SJF needs to know the burst lengths, and MLFQ does not. MLFQ only sees that A uses its whole quantum again and again, so the long job A moves down to the bottom queue.</p>
     </div></details>
   </div>
 </section>
@@ -127,7 +127,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   </div>
   <div class="sec">
     <div class="prose">
-      <p>Two CPU-bound tasks share one CPU, namely T0 at nice 0 (weight 1024) and T5 at nice 5 (weight 335). Each pick runs for 4 ms. CFS runs the task with the <strong>smallest vruntime</strong>. After a task runs for Δ ms, vruntime += Δ × 1024 / weight. Therefore, T0 gains 4 per run, and T5 gains 12.23. Ties go to T0.</p>
+      <p>Two CPU-bound tasks share one CPU. T0 has nice 0 (weight 1024), and T5 has nice 5 (weight 335). CFS always picks the task with the <strong>smallest vruntime</strong>, and here each picked task runs for 4 ms. After a task runs for Δ ms, vruntime += Δ × 1024 / weight. The vruntime of T0 therefore grows by 4 in each run, and the vruntime of T5 grows by 12.23, because its weight is smaller. If both are equal, CFS picks T0.</p>
     </div>
     <details class="fold"><summary>Eight picks</summary><div class="prose">
       <table class="t">
@@ -144,7 +144,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
           <tr><td>8</td><td>T0</td><td>24</td><td>24.45</td></tr>
         </tbody>
       </table>
-      <p>T0 runs for 24 ms, and T5 runs for 8 ms. Therefore, T0 gets 75% of the CPU, which matches 1024 / (1024 + 335) ≈ 0.753. Note that CFS never counts shares. It only keeps the vruntimes level, and the shares follow from the weights.</p>
+      <p>T0 runs for 24 ms, and T5 runs for 8 ms. T0 therefore gets 75% of the CPU, which matches 1024 / (1024 + 335) ≈ 0.753. CFS never computes these shares. It only keeps the two vruntimes close to each other. The vruntime of T0 grows more slowly, so T0 is picked more often.</p>
     </div></details>
   </div>
 </section>
@@ -155,7 +155,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
     <h2>A lost update, on paper</h2>
   </div>
   <div class="sec">
-    <div class="prose"><p><code>counter++</code> consists of three machine steps, namely load, add, and store. The table below shows two threads that start from <code>counter = 5</code>.</p></div>
+    <div class="prose"><p><code>counter++</code> looks like one operation, but the CPU does it in three steps, which are load, add, and store. The table below shows what can happen when two threads run these steps at the same time. They start from <code>counter = 5</code>.</p></div>
     <div class="table-wrap">
       <table class="t">
         <thead><tr><th>step</th><th>thread 1</th><th>thread 2</th><th>counter</th></tr></thead>
@@ -169,7 +169,7 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
         </tbody>
       </table>
     </div>
-    <p class="prose">The two threads perform two increments, and one of them is lost. The three steps form a critical section, which must not be interleaved. In Lab03 Part 1, you measure how often this happens with four threads, and then you fix it with a mutex.</p>
+    <p class="prose">There are two increments, so the counter should be 7, but it is 6. Thread 2 loaded the old value 5 before thread 1 stored 6, so one increment is lost. To prevent this, the three steps must be a critical section, which only one thread can run at a time. In Lab03 Part 1, you measure how often this happens with four threads, and then you fix it with a mutex.</p>
   </div>
 </section>
 
@@ -182,9 +182,9 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="sec">
     <div class="prose">
       <ul>
-        <li><b>Lab03.</b> Read <code>man 3 pthread_create</code> and <code>man 3 pthread_join</code>, and compile with <code>-pthread</code>. If <code>racy</code> never loses anything, think about what <code>-O2</code> is allowed to do to a loop, as in the <code>spin.c</code> hint of Lab02.</li>
-        <li><b>Lab02.</b> Kill leftover spinners before each new experiment, because a stray real-time spinner takes CPU 0 away from every normal task.</li>
-        <li><b>PS2.</b> TAs explain rules and definitions. However, they do not solve the PS2 problems.</li>
+        <li><b>Lab03.</b> Read <code>man 3 pthread_create</code> and <code>man 3 pthread_join</code>, and compile with <code>-pthread</code>. If <code>racy</code> never loses an update, think about what <code>-O2</code> is allowed to do to a loop, as in the <code>spin.c</code> hint of Lab02.</li>
+        <li><b>Lab02.</b> Before each new experiment, kill the spinners that are still running from the last one. If a real-time spinner is still running, no normal task can use CPU 0.</li>
+        <li><b>PS2.</b> TAs can explain rules and definitions, but they do not solve the PS2 problems.</li>
       </ul>
     </div>
     <div class="code"><span class="ln">SHARE=$PWD/labs/03-concurrency/submit env/run.sh</span><span class="ln"><span class="c"># in the VM</span></span><span class="ln">cd /share &amp;&amp; gcc -Wall -Werror -O2 -pthread -o /tmp/race race.c</span><span class="ln">time /tmp/race racy ; time /tmp/race locked</span></div>
@@ -195,19 +195,19 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
   <div class="ch-head">
     <div class="ch-no">Part 5</div>
     <h2>Exit ticket</h2>
-    <p class="ch-lede">The exit ticket is not graded. Answer each question, then check.</p>
+    <p class="ch-lede">The exit ticket is not graded. Answer each question, and then check your answer.</p>
   </div>
   <div class="sec">
     <div class="quiz" data-quiz>
       <div class="quiz-head"><span class="chip">Exit ticket</span><span class="q-title">1 of 2</span></div>
       <div class="quiz-body">
-        <div class="q-text">In the MLFQ above, a job runs 1 ms, then blocks for I/O, over and over. Which queue does it stay in?</div>
+        <div class="q-text">In the MLFQ above, a job runs for 1 ms and then blocks for I/O, and it repeats this many times. Which queue does it stay in?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>Q0, the top queue</button>
-          <button type="button" class="q-opt" data-why="Demotion happens only when a whole quantum is used.">It drifts down to Q2 over time</button>
-          <button type="button" class="q-opt" data-why="Nothing promotes it or demotes it to Q1 here.">Q1</button>
+          <button type="button" class="q-opt" data-why="A job is demoted only when it uses a whole quantum. This job uses 1 ms of its 4 ms.">It moves down to Q2 over time</button>
+          <button type="button" class="q-opt" data-why="The job starts in Q0, and nothing demotes it to Q1 here.">Q1</button>
         </div>
-        <div class="q-fb ok">Right. It never uses a full 4 ms quantum, so it is never demoted. In this way, MLFQ favors interactive jobs.</div>
+        <div class="q-fb ok">Right. It never uses a full 4 ms quantum, so it is never demoted. This is how MLFQ favors interactive jobs.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -216,11 +216,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <div class="quiz-body">
         <div class="q-text">Under CFS, which runnable task runs next?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="Weight only changes how fast vruntime grows.">The one with the largest weight</button>
+          <button type="button" class="q-opt" data-why="The weight only changes how fast the vruntime grows.">The one with the largest weight</button>
           <button type="button" class="q-opt" data-ok>The one with the smallest vruntime</button>
-          <button type="button" class="q-opt" data-why="CFS has no fixed rotation. It picks by vruntime every time.">The next one in round-robin order</button>
+          <button type="button" class="q-opt" data-why="CFS has no fixed order. It compares the vruntimes at every pick.">The next one in round-robin order</button>
         </div>
-        <div class="q-fb ok">Right. This task is the leftmost node of the red-black tree.</div>
+        <div class="q-fb ok">Right. CFS keeps the runnable tasks in a red-black tree, and this task is the leftmost node.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -237,11 +237,11 @@ table.cs td:first-child { font-family: var(--f-mono); font-size: 13px; white-spa
       <table class="cs">
         <tbody>
           <tr><td>MLFQ demotion</td><td>A job that uses a whole quantum moves one queue down.</td></tr>
-          <tr><td>MLFQ preemption</td><td>An arrival in a higher queue takes the CPU from a lower-queue job.</td></tr>
+          <tr><td>MLFQ preemption</td><td>A job that arrives in a higher queue takes the CPU from a job of a lower queue.</td></tr>
           <tr><td>CFS pick</td><td>The task with the smallest vruntime runs next.</td></tr>
           <tr><td>Δvruntime</td><td>Δ run time × 1024 / weight (weight 1024 at nice 0).</td></tr>
           <tr><td>CPU share</td><td>weight / sum of weights of the runnable tasks.</td></tr>
-          <tr><td>race condition</td><td>The result depends on how steps interleave.</td></tr>
+          <tr><td>race condition</td><td>The result depends on the order in which the steps of the threads run.</td></tr>
           <tr><td>gcc … -pthread</td><td>Compile and link a threaded program.</td></tr>
         </tbody>
       </table>

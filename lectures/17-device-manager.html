@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Device Manager · L17</title>
-<meta name="description" content="CSCI 3753 Lecture 17, interactive edition. It covers buses and exceptions, the device manager, the device system-call interface, drivers and controllers, and polling I/O.">
+<meta name="description" content="CSCI 3753 Lecture 17, interactive edition. It explains how devices are connected to the CPU, how exceptions work, and how the device manager, the drivers, and the controllers perform I/O with polling.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -79,10 +79,10 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 17 · Interactive notes</div>
-    <h1>Devices speak in registers,<br>programs speak in <span class="accent">files</span></h1>
-    <p class="lede">A disk, a keyboard, and a network card have nothing in common electrically. However, a program reads all three with the same <code>read()</code>. In this lecture, we follow that call down. It passes through the exception mechanism that carries it into the kernel, the device manager that routes it, the driver that knows the registers of one device, and the controller that finally does the work. The lecture ends with the simplest way to wait for a device, namely polling, and explains why polling wastes the CPU.</p>
+    <h1>How a program uses<br>an I/O <span class="accent">device</span></h1>
+    <p class="lede">A disk, a keyboard, and a network card are very different hardware, but a program reads all three with the same <code>read()</code>. In this lecture, you will learn what happens after the program makes this call. An exception first takes the call into the kernel, where the device manager finds the right driver. The driver then writes commands into the registers of the device controller, and the controller operates the device. At the end, we look at polling, which is the simplest way to wait for a device, and why it wastes CPU time.</p>
     <div class="promise">
-      <span>Before you start, review</span><span class="mono">system calls, traps, and kernel mode</span><span>from Lecture 2. This lecture builds everything else.</span>
+      <span>Before you start, review</span><span class="mono">system calls, traps, and kernel mode</span><span>from Lecture 2. You do not need anything else.</span>
     </div>
     <div class="cta-row">
       <a class="btn primary" href="#ch0">Begin ↓</a>
@@ -119,7 +119,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <div class="sec present-only title-slide" id="title">
       <div class="eyebrow">CSCI 3753 Operating Systems · Lecture 17</div>
       <h1>Device Management</h1>
-      <p class="lede">Devices speak in registers, and programs speak in files. The device manager translates between them.</p>
+      <p class="lede">How the OS lets programs use very different devices through the same system calls.</p>
       <div class="meta">Instructor Yueqi Chen · Textbook Silberschatz, Ch. 12</div>
     </div>
 
@@ -128,15 +128,15 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Where devices plug in</h2>
-    <p class="ch-lede">Before the OS can manage a device, the device has to be wired to the CPU. This chapter shows three pictures, from 1945 to today.</p>
+    <p class="ch-lede">The CPU can use a device only if the two are connected by wires. This chapter shows how this connection has changed from 1945 to today.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>The von Neumann computer</h3>
     <div class="two-up">
       <div class="prose">
-        <p>In 1945, von Neumann described a <strong>stored-program</strong> computer, in which memory holds both instructions <em>and</em> data. As such, loading a new program meant writing memory, not rewiring the machine.</p>
-        <p data-step="1">Then, more devices came, such as card readers, magnetic tape, printers, displays, and disk storage. A shared <strong>system bus</strong> evolved to connect them all. The system bus is actually three buses, namely <strong>control</strong>, <strong>address</strong>, and <strong>data</strong>.</p>
+        <p>In 1945, von Neumann described a <strong>stored-program</strong> computer, in which memory holds both instructions <em>and</em> data. Because the program is in memory, you can load a new program by writing it to memory, and you do not have to change the wires of the machine.</p>
+        <p data-step="1">Later came more devices, such as card readers, magnetic tape, printers, displays, and disk storage. They are all connected by shared wires, which are called the <strong>system bus</strong>. The system bus is actually three buses, which are the <strong>control</strong>, <strong>address</strong>, and <strong>data</strong> bus.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -160,7 +160,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
             </g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.1</span>A stored program and a shared bus. Every device is attached to the same three sets of wires.</figcaption>
+        <figcaption><span class="fno">Fig. 0.1</span>A stored-program computer with a system bus. The CPU, the memory, and every device are attached to the same three buses.</figcaption>
       </figure>
     </div>
   </div>
@@ -169,7 +169,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">0.2</span>A typical PC bus structure</h3>
     <figure class="fig" style="max-width:860px">
       <div class="fig-frame">
-        <svg class="dia" viewBox="0 0 720 390" width="700" role="img" aria-label="Processor and memory behind a bridge on the PCI bus; graphics, IDE, SCSI controllers and an expansion bus with keyboard, parallel and serial ports">
+        <svg class="dia" viewBox="0 0 720 390" width="700" role="img" aria-label="Processor and memory behind a bridge on the PCI bus, with graphics, IDE, and SCSI controllers and an expansion bus with keyboard, parallel and serial ports">
           <rect x="60" y="20" width="130" height="44" class="box2"/><text x="125" y="47" text-anchor="middle">monitor</text>
           <rect x="290" y="20" width="140" height="44" class="box2"/><text x="360" y="47" text-anchor="middle">processor</text>
           <rect x="470" y="24" width="100" height="36" class="box2"/><text x="520" y="47" text-anchor="middle">cache</text>
@@ -199,21 +199,21 @@ table.devs .mm { color: var(--co); font-weight: 600; }
           <path d="M470 310 V340 M630 310 V340" class="wire thin"/>
         </svg>
       </div>
-      <figcaption><span class="fno">Fig. 0.2</span>Every device sits behind a <span class="f">controller</span>, and every controller sits on a <span class="p">bus</span>. The CPU never touches a disk platter. Instead, it talks to the controller of the disk.</figcaption>
+      <figcaption><span class="fno">Fig. 0.2</span>Every device is connected to a <span class="f">controller</span>, and every controller is connected to a <span class="p">bus</span>. The CPU never accesses a disk platter directly. It sends commands to the disk controller, which operates the disk.</figcaption>
     </figure>
     <div class="note note-honest read-only">
-      <span class="note-tag">Dated, on purpose</span>
-      <p>PCI, IDE, SCSI, and parallel and serial ports form the classic picture of the textbook. A laptop today has PCI Express links, NVMe SSDs, and USB instead. However, the idea that this chapter needs has not changed. Devices are attached to buses behind controllers, and the CPU talks only to the controllers.</p>
+      <span class="note-tag">Older hardware</span>
+      <p>Fig. 0.2 is the classic picture from the textbook, with PCI, IDE, SCSI, and parallel and serial ports. A laptop today has PCI Express links, NVMe SSDs, and USB instead. The structure is still the same, because each device has a controller that is attached to a bus, and the CPU communicates only with the controllers.</p>
     </div>
   </div>
 
   <div class="sec" id="s0-3">
-    <h3><span class="sec-no">0.3</span>How devices get the CPU's attention</h3>
+    <h3><span class="sec-no">0.3</span>What can interrupt the CPU</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Today, the CPU reaches memory over a memory bus and devices over an <strong>I/O bus</strong>. An I/O bridge joins the two buses.</p>
-        <p data-step="1">Devices signal the CPU with <span class="bad">device interrupts</span>, such as "the disk read you asked for is done" or "a packet arrived".</p>
-        <p data-step="2">The CPU is also interrupted from inside. It is interrupted by the <span class="bad">timer</span> (this is how the scheduler of Lecture 6 regains control) and by the running instruction itself, through <span class="bad">traps and faults</span>.</p>
+        <p>Today, the CPU accesses memory over a memory bus and devices over an <strong>I/O bus</strong>. An I/O bridge connects the two buses.</p>
+        <p data-step="1">When something happens on a device, such as a disk read that is done or a packet that arrived, the device signals the CPU. This signal is called a <span class="bad">device interrupt</span>.</p>
+        <p data-step="2">The CPU can also be interrupted from inside. The <span class="bad">timer</span> interrupts it regularly, so that the scheduler of Lecture 6 can run again. The running instruction can also cause an interruption, through <span class="bad">traps and faults</span>.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -251,7 +251,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
             </g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 0.3</span>There are three sources of interruptions, namely <span class="bad">devices</span> from outside, the <span class="bad">timer</span>, and the running instruction itself.</figcaption>
+        <figcaption><span class="fno">Fig. 0.3</span>The CPU can be interrupted by the <span class="bad">devices</span> outside it, by the <span class="bad">timer</span>, and by the running instruction itself.</figcaption>
       </figure>
     </div>
   </div>
@@ -267,7 +267,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Exceptions, the four ways the CPU is interrupted</h2>
-    <p class="ch-lede">Every device request and every device reply crosses into the kernel through the same mechanism. The mechanism has four classes. They differ in one important respect, namely where execution continues afterward.</p>
+    <p class="ch-lede">When a program requests I/O, or when a device has finished, the CPU has to stop the running code and enter the kernel. Both use the same mechanism, which is called an exception. There are four classes of exceptions, and the main difference between them is where the CPU continues afterward.</p>
   </div>
 
   <div class="sec" id="s1-1">
@@ -276,20 +276,20 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       <table class="glossary" style="max-width:none">
         <thead><tr><th>Class</th><th>Cause</th><th>Examples</th><th>Afterward</th></tr></thead>
         <tbody>
-          <tr><td><span class="p">Trap</span></td><td>intentional exception, that is, a software interrupt</td><td>system calls</td><td>always returns to the <strong>next</strong> instruction · synchronous</td></tr>
+          <tr><td><span class="p">Trap</span></td><td>an intentional exception, also called a software interrupt</td><td>system calls</td><td>always returns to the <strong>next</strong> instruction · synchronous</td></tr>
           <tr data-step="1"><td><span class="d">Fault</span></td><td>a potentially recoverable error</td><td>divide by 0, stack overflow, invalid opcode, page fault, segmentation fault</td><td>might return to the <strong>current</strong> instruction · synchronous</td></tr>
           <tr data-step="2"><td><span class="f">Interrupt</span></td><td>a signal from an I/O device</td><td>disk read finished, packet arrived at the network card (NIC)</td><td>always returns to the <strong>next</strong> instruction · <strong>asynchronous</strong></td></tr>
           <tr data-step="3"><td><span class="bad">Abort</span></td><td>a nonrecoverable error</td><td>hardware bus failure</td><td><strong>never</strong> returns · synchronous</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="prose small muted" data-step="3"><strong>Synchronous</strong> means that the running instruction caused the exception. Therefore, it happens at the same point every time the program runs. In contrast, an interrupt is <strong>asynchronous</strong>. The device picks the moment, and the instruction that the interrupt lands on has nothing to do with it.</p>
+    <p class="prose small muted" data-step="3"><strong>Synchronous</strong> means that the running instruction caused the exception, so it happens at the same point every time the program runs. An interrupt is <strong>asynchronous</strong>, because it comes whenever the device needs the CPU. The instruction that is running at that time did not cause it.</p>
   </div>
 
   <div class="sec" id="s1-2">
     <h3><span class="sec-no">1.2</span>Classify an event</h3>
     <div class="widget" id="ev-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">What kind of exception is it, and where does the CPU go back to?</span><button class="w-reset" type="button" id="ev-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Find the class of an exception and where the CPU continues</span><button class="w-reset" type="button" id="ev-reset">Reset</button></div>
       <div class="widget-body">
         <div class="ev-grid" id="ev-grid"></div>
         <div class="canvas-wrap" style="margin-top:14px">
@@ -305,13 +305,13 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">1.3</span>The x86 exception table</h3>
     <div class="two-up">
       <div class="prose">
-        <p>An x86 CPU numbers its exceptions from 0 to 255. Numbers 0–31 are reserved for the exceptions of the CPU itself (divide by zero, protection violations, page faults). The OS assigns the rest to device interrupts and traps.</p>
-        <p data-step="1">An <strong>exception-table base register</strong> points to the table. Therefore, the OS can put the table anywhere in memory. On x86, this register is the IDTR, and the table is the interrupt descriptor table (IDT).</p>
-        <p data-step="2">When exception <em>n</em> happens, the CPU reads entry <em>n</em> of the table and jumps to the handler that the entry names. The exception numbers are offsets, and they form the <strong>interrupt vector</strong>.</p>
+        <p>When an exception happens, the CPU has to know which kernel function to run. For this, each kind of exception has a number, and on an x86 CPU the numbers go from 0 to 255. Numbers 0–31 are reserved for the exceptions of the CPU itself (divide by zero, protection violations, page faults). The OS assigns the rest to device interrupts and traps.</p>
+        <p data-step="1">The OS keeps a table in memory with one entry for each exception number. The CPU finds this table through the <strong>exception-table base register</strong>, which holds its address, so the OS can put the table anywhere in memory. On x86, the table is the interrupt descriptor table (IDT), and the register is the IDTR.</p>
+        <p data-step="2">When exception <em>n</em> happens, the CPU reads entry <em>n</em> of the table. This entry tells where the handler for the exception is, and the CPU jumps to it. The exception numbers are used as offsets into the table, and they form the <strong>interrupt vector</strong>.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 640 330" width="470" role="img" aria-label="The IDTR points to a table of exception numbers; entry 14 names the page-fault handler">
+          <svg class="dia" viewBox="0 0 640 330" width="470" role="img" aria-label="The IDTR points to a table of exception numbers, and entry 14 points to the page-fault handler">
             <g data-step="1">
               <rect x="10" y="40" width="110" height="40" class="obox"/><text x="65" y="65" text-anchor="middle" class="mono">IDTR</text>
               <path d="M120 60 H180 V64 H196" class="wire o" marker-end="url(#ah-o)"/>
@@ -334,7 +334,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <details class="fold">
       <summary>Does Linux still make system calls with exception 128?</summary>
       <div class="fold-body">
-        <p>32-bit Linux did. A program executed <code>int 0x80</code> (0x80 = 128), which raises exception 128 and lands in the system-call handler. In contrast, 64-bit x86 programs use a dedicated <code>syscall</code> instruction, which jumps to a handler address that the kernel stores in a model-specific register. It is faster. However, it is still a trap. It is intentional and synchronous, and it returns to the next instruction.</p>
+        <p>32-bit Linux did. A program executed <code>int 0x80</code> (0x80 = 128), which raises exception 128, so the CPU runs the system-call handler. 64-bit x86 programs use a special <code>syscall</code> instruction. It is faster because the CPU does not read the table. It jumps directly to a handler address that the kernel has stored in a model-specific register. However, it is still a trap, because it is intentional and synchronous, and it returns to the next instruction.</p>
       </div>
     </details>
   </div>
@@ -345,13 +345,13 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       <div class="quiz-body">
         <div class="q-text">A program loads from a valid address whose page is currently on disk. What happens, and where does execution continue?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="A trap is intentional, like a system call. The program did not ask for this event. The load instruction simply could not finish.">A trap. Execution continues at the next instruction.</button>
+          <button type="button" class="q-opt" data-why="A trap is intentional, like a system call. Here the program did not ask for the exception. It happened because the load instruction could not finish.">A trap. Execution continues at the next instruction.</button>
           <button type="button" class="q-opt" data-ok>A fault. After the OS brings the page in, the same load instruction runs again.</button>
-          <button type="button" class="q-opt" data-why="An interrupt comes from a device, at a moment that the device picks. This event is caused by the running instruction. Therefore, it is synchronous.">An interrupt. Execution continues at the next instruction.</button>
-          <button type="button" class="q-opt" data-why="An abort is for unrecoverable hardware errors. A page on disk is completely recoverable.">An abort. The program never resumes.</button>
+          <button type="button" class="q-opt" data-why="An interrupt comes from a device and has nothing to do with the running instruction. This exception is caused by the running instruction, so it is synchronous.">An interrupt. Execution continues at the next instruction.</button>
+          <button type="button" class="q-opt" data-why="An abort is for hardware errors from which the system cannot recover. Here the OS can recover, because it can load the page from disk.">An abort. The program never resumes.</button>
         </div>
-        <div class="q-fb ok">Right. This is a page fault (exception 14). The handler loads the page and returns to the <em>same</em> instruction, which now succeeds. Lecture 15 walked through exactly this case.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. This is a page fault (exception 14). The handler loads the page and returns to the <em>same</em> instruction, which now succeeds. You saw this case in Lecture 15.</div>
+        <div class="q-fb no">Not quite. Ask whether the running instruction caused the event, and whether it has finished.</div>
       </div>
     </div>
   </div>
@@ -367,19 +367,19 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>The device manager</h2>
-    <p class="ch-lede">The device manager is the part of the kernel that owns every I/O device. It is also the reason why one program can read a disk and a keyboard with the same call.</p>
+    <p class="ch-lede">The device manager is the part of the kernel that manages every I/O device. Because of it, a program can read a disk and a keyboard with the same system call.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Its place in the kernel</h3>
     <div class="two-up">
       <div class="prose">
-        <p>The kernel divides the hardware among managers. The scheduler owns the CPU, and the memory manager owns RAM.</p>
-        <p data-step="1">The <strong>device manager</strong> owns everything else, such as disks, displays, mice, and network cards. The file system is one of its most important clients, because every file read ends up as a disk request.</p>
+        <p>Each part of the kernel manages one kind of hardware. The scheduler manages the CPU, and the memory manager manages RAM.</p>
+        <p data-step="1">The <strong>device manager</strong> manages all the other hardware, such as disks, displays, mice, and network cards. Other parts of the kernel also use it. For example, files are stored on disk, so the file system sends its disk requests to the device manager.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 600 290" width="440" role="img" aria-label="Kernel managers and the hardware each one owns">
+          <svg class="dia" viewBox="0 0 600 290" width="440" role="img" aria-label="Kernel managers and the hardware each one manages">
             <rect x="30" y="16" width="540" height="160" class="box"/><text x="552" y="44" text-anchor="end" class="big">OS kernel</text>
             <rect x="56" y="40" width="120" height="50" class="box2"/><text x="116" y="70" text-anchor="middle">file system</text>
             <rect x="190" y="108" width="110" height="50" class="box2"/><text x="245" y="138" text-anchor="middle">memory mgr</text>
@@ -398,7 +398,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
             </g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 2.1</span>Which manager owns which hardware. The file system reaches the disk through the device manager.</figcaption>
+        <figcaption><span class="fno">Fig. 2.1</span>The hardware that each manager is responsible for. The file system uses the disk through the device manager.</figcaption>
       </figure>
     </div>
   </div>
@@ -406,18 +406,18 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>What the device manager does</h3>
     <div class="prose">
-      <p>It controls the operation of the I/O devices.</p>
+      <p>The device manager controls the operation of the I/O devices.</p>
       <ul>
         <li>It issues I/O commands to the devices.</li>
-        <li data-step="1">It catches their interrupts.</li>
-        <li data-step="1">It handles their errors.</li>
+        <li data-step="1">It handles the interrupts from the devices.</li>
+        <li data-step="1">It handles the errors of the devices.</li>
         <li data-step="2">It provides a simple, easy-to-use interface to programs.</li>
         <li data-step="2">It provides <strong>device independence</strong>, which means that all devices have the same interface.</li>
       </ul>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">Key idea</span>
-      <p>Device independence is the main goal. A program that copies its input to its output should not need to know whether the input is a file on disk, a keyboard, or a network connection.</p>
+      <p>Device independence is the main goal. Suppose that a program copies its input to its output. The same program should work when the input is a file on disk, a keyboard, or a network connection.</p>
     </div>
   </div>
 
@@ -425,10 +425,10 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">2.3</span>How it is organized</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Programs enter through the <span class="p">system-call interface</span>, which offers <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>set</code>, and so on. Some requests go through the file manager first.</p>
-        <p data-step="1">The device manager (the <strong>I/O subsystem</strong>) has two layers. The <span class="os">device-independent</span> top layer is shared by all devices.</p>
-        <p data-step="2">The <span class="os">device-dependent</span> bottom layer is a set of <strong>device drivers</strong>, one per kind of device, behind a common device-driver interface.</p>
-        <p data-step="3">Drivers talk across the <span class="f">hardware interface</span> to the command, status, and data registers of a device controller.</p>
+        <p>Programs call the device manager through the <span class="p">system-call interface</span>, which has <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>set</code>, and so on. Some requests, such as reading a file on disk, go through the file manager first.</p>
+        <p data-step="1">The device manager (the <strong>I/O subsystem</strong>) has two layers. The top layer is <span class="os">device-independent</span>, which means that its code is the same for all devices.</p>
+        <p data-step="2">The bottom layer is <span class="os">device-dependent</span>. It consists of <strong>device drivers</strong>, one for each kind of device. All drivers have the same device-driver interface, so the top layer can call any of them in the same way.</p>
+        <p data-step="3">Below the drivers is the <span class="f">hardware interface</span>. A driver uses it to read and write the command, status, and data registers of a device controller.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
@@ -479,25 +479,25 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>The system-call interface</h2>
-    <p class="ch-lede">One small set of calls has to fit every device. Devices differ in four ways, and these differences decide how the calls behave.</p>
+    <p class="ch-lede">Programs use all devices with the same small set of system calls. However, devices differ in four ways, and these differences affect what a call does.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>One interface for every device</h3>
     <div class="prose">
-      <p>The goal is a simple, standard interface that reaches most devices. Every I/O device driver should support <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>set</code> (<code>ioctl</code> in UNIX), <code>stop</code>, and so on. However, devices still differ in the four ways below.</p>
+      <p>The goal is a simple, standard interface that works for most devices. For this, every I/O device driver should support <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>set</code> (<code>ioctl</code> in UNIX), <code>stop</code>, and so on. Even with the same calls, there are still the four differences below.</p>
     </div>
     <div class="opts3" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-      <div><span class="tag">Block vs. character</span>This difference is how we talk to the device, either in addressable fixed-size blocks (disk) or in a stream of bytes (keyboard, serial port).</div>
-      <div data-step="1"><span class="tag">Sequential vs. random access</span>Old tape must be read in order. In contrast, a disk can jump directly to any block.</div>
-      <div data-step="2"><span class="tag">Blocking vs. non-blocking</span><strong>Blocking</strong> means that the process waits on a wait queue until the I/O completes. <strong>Non-blocking</strong> means that the call returns immediately with however many bytes were ready (keyboard, mouse, network).</div>
-      <div data-step="3"><span class="tag">Synchronous vs. asynchronous</span><strong>Asynchronous</strong> means that the call returns immediately, and the full number of requested bytes is transferred at some later time.</div>
+      <div><span class="tag">Block vs. character</span>A block device (disk) transfers data in blocks of a fixed size, and each block has an address. A character device (keyboard, serial port) transfers a stream of bytes.</div>
+      <div data-step="1"><span class="tag">Sequential vs. random access</span>An old tape has to be read in order from the beginning, which is sequential access. A disk can read any block directly, which is random access.</div>
+      <div data-step="2"><span class="tag">Blocking vs. non-blocking</span><strong>Blocking</strong> means that the process waits on a wait queue until the I/O completes. <strong>Non-blocking</strong> means that the call returns immediately with the bytes that are ready, which can be fewer than requested (keyboard, mouse, network).</div>
+      <div data-step="3"><span class="tag">Synchronous vs. asynchronous</span><strong>Asynchronous</strong> means that the call returns immediately, and the kernel transfers all the requested bytes at some later time. With a synchronous call, no more bytes are transferred after the call returns.</div>
     </div>
   </div>
 
   <div class="sec" id="s3-2">
     <h3><span class="sec-no">3.2</span>Three ways to wait for the same bytes</h3>
-    <p class="prose read-only">A program asks for 100 bytes from a network connection. The bytes arrive in parts, namely 40 at t = 2, 30 at t = 5, and 30 at t = 8. Compare what the program experiences in each mode.</p>
+    <p class="prose read-only">A program asks for 100 bytes from a network connection. The bytes do not arrive together. 40 bytes arrive at t = 2, 30 at t = 5, and 30 at t = 8. Select each mode and compare when the calls return and what the program can do in the meantime.</p>
     <div class="widget" id="io-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title"><code>read(fd, buf, 100)</code> three ways</span><button class="w-reset" type="button" id="io-reset">Reset</button></div>
       <div class="controls">
@@ -525,9 +525,9 @@ table.devs .mm { color: var(--co); font-weight: 600; }
         <div class="q-opts">
           <button type="button" class="q-opt" data-why="A blocking call would not have returned until data arrived.">Blocking</button>
           <button type="button" class="q-opt" data-ok>Non-blocking</button>
-          <button type="button" class="q-opt" data-why="An asynchronous call also returns immediately. However, the kernel then finishes the whole transfer on its own and notifies the program. Here, the program has to ask again.">Asynchronous</button>
+          <button type="button" class="q-opt" data-why="An asynchronous call also returns immediately, but then the kernel completes the whole transfer and notifies the program. Here, the program has to call again.">Asynchronous</button>
         </div>
-        <div class="q-fb ok">Right. Non-blocking calls return whatever is ready, possibly nothing. It is up to the program to try again.</div>
+        <div class="q-fb ok">Right. A non-blocking call returns the bytes that are ready, and here no bytes were ready. The program has to try again later.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -537,9 +537,9 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">3.3</span>Beyond read and write with <code>ioctl</code> and <code>fcntl</code></h3>
     <div class="two-up" style="align-items:start">
       <div class="prose">
-        <p>Programs need a richer interface than <code>open</code>, <code>close</code>, <code>read</code>, and <code>write</code>. For example, they need to set the speed of a device, eject a disk, or ask a terminal how wide it is.</p>
-        <p data-step="1"><code>int ioctl(int fd, int cmd, ...)</code> makes a system call that runs a device-specific command <code>cmd</code> on the device behind <code>fd</code>. The kernel directs the command to the driver of that device. New devices and new device functions need no new system calls. As such, the kernel stays extensible. UNIX, Linux, and macOS support <code>ioctl</code>, and Windows has its own version.</p>
-        <p data-step="2"><code>fcntl</code> (file control) is a related call. It configures file parameters. Since UNIX models each device as a file, these parameters often control I/O behavior. This call is part of POSIX. Therefore, it is portable across platforms.</p>
+        <p>Some operations do not fit into <code>open</code>, <code>close</code>, <code>read</code>, and <code>write</code>. For example, a program may need to set the speed of a device, eject a disk, or ask a terminal how wide it is.</p>
+        <p data-step="1"><code>int ioctl(int fd, int cmd, ...)</code> makes a system call that runs a device-specific command <code>cmd</code> on the device behind <code>fd</code>. The kernel passes the command to the driver of that device. Because of this, a new device or a new device function does not need a new system call, and this makes the kernel easy to extend. UNIX, Linux, and macOS support <code>ioctl</code>, and Windows has its own version.</p>
+        <p data-step="2"><code>fcntl</code> (file control) is a related call that sets the parameters of an open file. UNIX also treats each device as a file, so these parameters often control how I/O works. This call is part of the POSIX standard, so it is portable across platforms.</p>
       </div>
       <div data-step="1">
         <div class="code" aria-label="ioctl and fcntl examples">
@@ -555,7 +555,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
           <span class="ln">int fl = fcntl(sock, F_GETFL);</span>
           <span class="ln">fcntl(sock, F_SETFL, fl | O_NONBLOCK);</span>
         </div>
-        <p class="small muted" style="margin-top:8px">The last two lines turn the blocking read of §3.2 into the non-blocking read.</p>
+        <p class="small muted" style="margin-top:8px">The last two lines change a socket from the blocking read of §3.2 to the non-blocking read.</p>
       </div>
     </div>
   </div>
@@ -563,12 +563,12 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="sec" id="s3-4">
     <h3><span class="sec-no">3.4</span>Every device is a file</h3>
     <div class="prose">
-      <p>In UNIX, each device appears as a file under <code>/dev</code>. The first letter in the output of <code>ls -l</code> marks a <strong>c</strong>haracter or <strong>b</strong>lock device, and two numbers replace the file size.</p>
+      <p>In UNIX, each device appears as a file under <code>/dev</code>. The first letter in the output of <code>ls -l</code> is <strong>c</strong> for a character device and <strong>b</strong> for a block device. In the place of the file size, you see two numbers.</p>
       <ul>
-        <li>The <span class="os">major number</span> picks the <strong>driver</strong>, because the kernel keeps a table of drivers indexed by this number.</li>
-        <li>The <span class="os">minor number</span> tells that driver <strong>which of its devices</strong> this device is.</li>
+        <li>The <span class="os">major number</span> tells the kernel which <strong>driver</strong> to use. The kernel keeps a table of drivers and uses this number as the index.</li>
+        <li>The <span class="os">minor number</span> tells the driver <strong>which of its devices</strong> to use, because one driver can serve several devices.</li>
       </ul>
-      <p class="read-only">Click a device to follow a <code>read()</code> on it down to the function that runs.</p>
+      <p class="read-only">Click a device to see which driver function runs when a program calls <code>read()</code> on it.</p>
     </div>
     <div class="widget" id="dev-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">From a <code>/dev</code> node to the driver</span><button class="w-reset" type="button" id="dev-reset">Reset</button></div>
@@ -588,11 +588,11 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       <div class="quiz-body">
         <div class="q-text">What is the <strong>minor</strong> number of a device?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="That describes the major number, which picks the driver.">A unique number for every device driver.</button>
+          <button type="button" class="q-opt" data-why="This describes the major number, which tells the kernel which driver to use.">A unique number for every device driver.</button>
           <button type="button" class="q-opt" data-ok>A number that tells apart the devices belonging to one driver.</button>
-          <button type="button" class="q-opt" data-why="The two numbers have different roles. Only one of these descriptions fits the minor number.">Both of the above.</button>
+          <button type="button" class="q-opt" data-why="The two numbers have different purposes, and only one of these descriptions is about the minor number.">Both of the above.</button>
         </div>
-        <div class="q-fb ok">Right. <code>/dev/null</code> (1, 3) and <code>/dev/zero</code> (1, 5) share major 1, namely the memory-devices driver. The minor number tells that driver which device you opened.</div>
+        <div class="q-fb ok">Right. <code>/dev/null</code> (1, 3) and <code>/dev/zero</code> (1, 5) have the same major number 1, so they use the same driver, which is the memory-devices driver. The minor number tells this driver which of the two devices you opened.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -609,24 +609,24 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Drivers and controllers</h2>
-    <p class="ch-lede">The driver is software that knows one kind of device. The controller is the hardware that the driver talks to.</p>
+    <p class="ch-lede">The driver is the software for one kind of device. The controller is the hardware that this software operates.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>Device drivers</h3>
     <div class="prose">
-      <p>An I/O device has two high-level parts, namely <strong>mechanical</strong> components and <strong>electronic</strong> components. The electronic components form the <span class="f">device controller</span>, which operates the mechanics. The OS deals with the controller through a device driver.</p>
+      <p>An I/O device has <strong>mechanical</strong> components, such as the motor of a disk, and <strong>electronic</strong> components. The electronic components form the <span class="f">device controller</span>, which operates the mechanical ones. The OS uses a device driver to operate the controller.</p>
       <p data-step="1">A <strong>device driver</strong> does the four things below.</p>
       <ul data-step="1">
         <li>It implements the device system-call interface (<code>open</code>, <code>read</code>, <code>write</code>, …) for that device.</li>
         <li>It interacts directly with the device controller.</li>
-        <li>It knows the details, such as which commands the device accepts and which bits to set and read in the registers of the controller.</li>
+        <li>It contains the details of the device, such as which commands the device accepts and which bits to set and read in the registers of the controller.</li>
         <li>It is the device-dependent part of the device manager.</li>
       </ul>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">Control flow</span>
-      <p>An I/O system call traps into the kernel. The trap handler for I/O, namely the device manager, indexes into a table with the arguments of the call. In this way, it finds and runs the correct device driver. In Linux, that table is indexed by the major number of §3.4, and each entry is a <code>struct file_operations</code>.</p>
+      <p>An I/O system call traps into the kernel, and the trap handler for I/O, which is the device manager, runs. It uses the arguments of the call as an index into a table to find the correct device driver, and then it runs this driver. In Linux, that table is indexed by the major number of §3.4, and each entry is a <code>struct file_operations</code>.</p>
     </div>
   </div>
 
@@ -634,17 +634,17 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">4.2</span>The device controller interface</h3>
     <div class="two-up">
       <div class="prose">
-        <p>The driver sees a controller as a small set of registers.</p>
+        <p>A controller has a small set of registers. The driver controls the device by reading and writing these registers.</p>
         <ul>
-          <li><strong>command</strong> specifies what to do next.</li>
+          <li><strong>command</strong> tells the controller what to do next.</li>
           <li data-step="1"><strong>status</strong> holds a <span class="f">busy</span> bit, a <span class="f">done</span> bit, and an error code.</li>
-          <li data-step="2"><strong>data 0 … n−1</strong> holds the bytes that go to or come from the device.</li>
+          <li data-step="2"><strong>data 0 … n−1</strong> hold the bytes that are sent to the device or received from it.</li>
         </ul>
-        <p data-step="3">The logic of the controller itself turns a command into motor steps, voltages, or light.</p>
+        <p data-step="3">The logic inside the controller reads the command and operates the device, for example by moving a motor or by changing a voltage or a light.</p>
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 600 290" width="440" role="img" aria-label="Device controller registers: command, status with busy, done and error code, data registers, and controller logic driving the device">
+          <svg class="dia" viewBox="0 0 600 290" width="440" role="img" aria-label="A device controller with a command register, a status register with busy, done and error code, data registers, and controller logic driving the device">
             <rect x="10" y="10" width="420" height="270" class="fbox" style="fill-opacity:.5"/><text x="220" y="268" text-anchor="middle" class="lbl">device controller</text>
             <rect x="30" y="30" width="200" height="36" class="box"/><text x="130" y="53" text-anchor="middle">command</text>
             <g data-step="1">
@@ -667,13 +667,13 @@ table.devs .mm { color: var(--co); font-weight: 600; }
             </g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 4.1</span>What a driver can see of a device.</figcaption>
+        <figcaption><span class="fno">Fig. 4.1</span>The registers of a device controller, which are the only part of the device that the driver can access.</figcaption>
       </figure>
     </div>
     <details class="fold">
-      <summary>How does the CPU actually reach those registers?</summary>
+      <summary>How does the CPU access these registers?</summary>
       <div class="fold-body">
-        <p>There are two ways, and real machines use both. With <strong>port-mapped I/O</strong>, registers live in a separate I/O address space, which special instructions reach (<code>in</code> and <code>out</code> on x86). With <strong>memory-mapped I/O</strong>, registers appear at physical addresses, and an ordinary load or store reaches the controller instead of RAM. The page tables of Lecture 14 mark those pages uncacheable. Therefore, every access actually goes to the device. <a href="18-device-strategies.html#ch3">Lecture 18, Chapter 3</a> examines both in detail.</p>
+        <p>There are two ways, and real machines use both. With <strong>port-mapped I/O</strong>, the registers are in a separate I/O address space, and the CPU needs special instructions to access them (<code>in</code> and <code>out</code> on x86). With <strong>memory-mapped I/O</strong>, the registers have physical addresses, so an ordinary load or store to such an address goes to the controller and not to RAM. The CPU must not use a cached copy of a register, because the device can change the register at any time. Therefore, the page tables of Lecture 14 mark these pages uncacheable, so that every access goes to the device. <a href="18-device-strategies.html#ch3">Lecture 18, Chapter 3</a> explains both ways in detail.</p>
       </div>
     </details>
   </div>
@@ -681,10 +681,10 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="sec" id="s4-3">
     <h3><span class="sec-no">4.3</span>Three states in two bits</h3>
     <div class="prose">
-      <p>The status register must distinguish three states, namely <strong>idle</strong> (no app is using the device), <strong>working</strong> (exactly one app is using it), and <strong>finished</strong> (the results are ready for that one app). Two bits, BUSY and DONE, are sufficient.</p>
+      <p>The driver reads the status register to find out whether the device is in use. The register has to show three states, which are <strong>idle</strong> (no app is using the device), <strong>working</strong> (exactly one app is using it), and <strong>finished</strong> (the results are ready for that one app). One bit is not enough for three states, so the register uses two bits, BUSY and DONE.</p>
     </div>
     <div class="widget" id="st-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Drive the state machine of the controller</span><button class="w-reset" type="button" id="st-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Change the state of the controller</span><button class="w-reset" type="button" id="st-reset">Reset</button></div>
       <div class="controls">
         <button type="button" class="btn" data-ev="cmd">Driver writes a command</button>
         <button type="button" class="btn" data-ev="fin">Device finishes</button>
@@ -713,12 +713,12 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       <div class="quiz-body">
         <div class="q-text">To start an I/O operation, the device driver loads the appropriate registers within the ______.</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The registers of the CPU belong to the running code. The driver runs on the CPU, but the command has to reach the device.">CPU</button>
-          <button type="button" class="q-opt" data-why="Main memory holds data and code. With memory-mapped I/O, a register can look like a memory address. However, it lives in the controller.">main memory</button>
+          <button type="button" class="q-opt" data-why="The running code uses the CPU registers for its own values. The driver runs on the CPU, but it has to send the command to the device.">CPU</button>
+          <button type="button" class="q-opt" data-why="Main memory holds data and code. With memory-mapped I/O, the CPU uses a memory address to access a register, but the register is still in the controller.">main memory</button>
           <button type="button" class="q-opt" data-ok>device controller</button>
-          <button type="button" class="q-opt" data-why="Secondary storage is one kind of device. The registers are in the controller in front of it.">secondary storage</button>
+          <button type="button" class="q-opt" data-why="Secondary storage is one kind of device. The registers are in the controller that operates it.">secondary storage</button>
         </div>
-        <div class="q-fb ok">Right. The command, status, and data registers live in the device controller (Fig. 4.1).</div>
+        <div class="q-fb ok">Right. The command, status, and data registers are in the device controller (Fig. 4.1).</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -735,7 +735,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="ch-head">
     <div class="ch-no">Chapter 5</div>
     <h2>Polling I/O</h2>
-    <p class="ch-lede">The simplest way for a driver to wait for a device is to keep checking the status register until it changes.</p>
+    <p class="ch-lede">The simplest way for a driver to wait for a device is to read the status register again and again until it changes. This is called polling.</p>
   </div>
 
   <div class="sec" id="s5-1">
@@ -752,7 +752,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       </div>
       <figure class="fig">
         <div class="fig-frame">
-          <svg class="dia" viewBox="0 0 640 450" width="460" role="img" aria-label="Polling read: program to read driver, status check, command, status polling, data copy">
+          <svg class="dia" viewBox="0 0 640 450" width="460" role="img" aria-label="Polling read, from the program to the read driver, then the status check, the command, the status polling, and the data copy">
             <text x="10" y="50" class="lbl">program</text>
             <rect x="250" y="16" width="240" height="90" class="pbox"/><text x="370" y="44" text-anchor="middle" class="mono">read(device, …);</text>
             <rect x="280" y="60" width="180" height="30" class="box"/><text x="370" y="80" text-anchor="middle">data</text>
@@ -773,7 +773,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
             <g data-step="5"><path d="M500 346 V240 H600 V76 H464" class="wire d" marker-end="url(#ah-d)"/><g class="badge"><circle cx="600" cy="220" r="13"/><text x="600" y="220">5</text></g></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 5.1</span>A polling read, after Nutt. Step 4 is the loop.</figcaption>
+        <figcaption><span class="fno">Fig. 5.1</span>A polling read, after Nutt. In step 4, the driver polls the status register in a loop.</figcaption>
       </figure>
     </div>
   </div>
@@ -806,26 +806,26 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   <div class="sec" id="s5-3">
     <h3><span class="sec-no">5.3</span>The problem with polling</h3>
     <div class="prose">
-      <p>The OS spins in a loop <strong>twice</strong>. First, it waits for the device to become idle. Second, it waits for the device to finish, so that the results can be collected.</p>
-      <p data-step="1">This is called <strong>busy waiting</strong>. Every check is a CPU cycle that could have run an application. For example, a device operation that takes 1 ms costs about three million loop iterations on a 3 GHz CPU.</p>
+      <p>In the code of §5.2, the OS waits in a loop <strong>twice</strong>. In the first loop, it waits until the device is idle. In the second loop, it waits until the device has finished, because only then can it collect the results.</p>
+      <p data-step="1">This is called <strong>busy waiting</strong>. An application could have used the CPU time that is spent on these checks. For example, if a device operation takes 1 ms, a 3 GHz CPU runs about three million loop iterations while it waits.</p>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">Key idea</span>
-      <p>We want to <strong>overlap CPU and I/O</strong>. In other words, we free the CPU while the device works on a read or write, and the device reports when it is done.</p>
+      <p>We want to <strong>overlap CPU and I/O</strong>. While the device works on a read or write, the CPU should run other processes, and the device should tell the CPU when it is done.</p>
     </div>
   </div>
 
   <div class="sec" id="s5-4">
     <h3><span class="sec-no">5.4</span>Next time, I/O strategies</h3>
     <div class="prose">
-      <p>Under the blocking, non-blocking, synchronous, and asynchronous calls of Chapter 3, the device manager can move data in the ways below.</p>
+      <p>Chapter 3 described the calls that a program can make, which are blocking or non-blocking, and synchronous or asynchronous. To perform these calls, the device manager can transfer the data in the three ways below.</p>
     </div>
     <div class="opts3">
-      <div><span class="tag">Direct I/O with polling</span>The device manager busy-waits. This chapter covers this case.</div>
-      <div data-step="1"><span class="tag">Direct I/O with interrupts</span>The device raises an interrupt when it finishes. Therefore, the CPU runs something else in the meantime. This is more efficient than busy waiting.</div>
-      <div data-step="2"><span class="tag">DMA with interrupts</span>The controller itself copies the data to memory, and it interrupts once at the end.</div>
+      <div><span class="tag">Direct I/O with polling</span>The device manager uses busy waiting, as in this chapter.</div>
+      <div data-step="1"><span class="tag">Direct I/O with interrupts</span>The device raises an interrupt when it finishes, so the CPU can run something else in the meantime. This is more efficient than busy waiting.</div>
+      <div data-step="2"><span class="tag">DMA with interrupts</span>With direct memory access (DMA), the controller copies the data to memory without the CPU, and it raises one interrupt at the end.</div>
     </div>
-    <p class="prose small muted" data-step="2">Lecture 18, Device Strategies, examines these strategies in detail.</p>
+    <p class="prose small muted" data-step="2">Lecture 18, Device Strategies, explains these three ways in detail.</p>
   </div>
 
   <div class="ch-nav">
@@ -845,17 +845,17 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>Devices sit behind <span class="f">controllers</span> on buses. The CPU talks to controllers and never to the mechanics.</li>
-        <li>There are four kinds of exceptions. <span class="p">Traps</span> (system calls) and <span class="d">faults</span> are caused by the running instruction. <span class="f">Interrupts</span> come from devices at a time that the devices choose. <span class="bad">Aborts</span> never return. An exception table maps each number to its handler.</li>
-        <li>The <span class="os">device manager</span> gives every device the same interface. Its device-independent layer sits on top of per-device <strong>drivers</strong>.</li>
-        <li>Devices are block or character devices, with sequential or random access. Calls on them are blocking, non-blocking, or asynchronous. <code>ioctl</code> and <code>fcntl</code> cover everything else.</li>
-        <li>Each device is a file in <code>/dev</code>. Its major number picks the driver, and its minor number picks the device within that driver.</li>
-        <li>A driver operates a controller through command, status, and data registers. Polling the status register works. However, it wastes the CPU on busy waiting.</li>
+        <li>Each device has a <span class="f">controller</span> that is attached to a bus. The CPU communicates only with the controller, and the controller operates the mechanical parts.</li>
+        <li>There are four kinds of exceptions. <span class="p">Traps</span> (system calls) and <span class="d">faults</span> are caused by the running instruction. <span class="f">Interrupts</span> come from devices and can arrive at any time. <span class="bad">Aborts</span> never return. Each exception has a number, and the CPU uses this number to find the handler in the exception table.</li>
+        <li>The <span class="os">device manager</span> gives every device the same interface. It has a device-independent layer on top, and below it one <strong>driver</strong> for each kind of device.</li>
+        <li>Devices are block or character devices, with sequential or random access. Calls on them are blocking, non-blocking, or asynchronous. Programs use <code>ioctl</code> and <code>fcntl</code> for operations that are not a read or a write.</li>
+        <li>Each device is a file in <code>/dev</code>. Its major number tells which driver to use, and its minor number tells the driver which device to use.</li>
+        <li>A driver operates a controller through command, status, and data registers. The driver can wait for the device by polling the status register, but this busy waiting wastes CPU time.</li>
       </ul>
     </div>
     <div class="note note-lab" data-step="1">
       <span class="note-tag">In the lab</span>
-      <p>Basecamp 5, <em>Everything Is a File</em>. You write a character driver with major number 511 and register its <code>struct file_operations</code>. Then, you observe that your own user-space tool reads it exactly as it reads a regular file.</p>
+      <p>Basecamp 5, <em>Everything Is a File</em>. You write a character driver with major number 511 and register its <code>struct file_operations</code>. Then, you read the device with your own user-space tool, and you see that it works in the same way as reading a regular file.</p>
     </div>
   </div>
 
@@ -864,18 +864,18 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
       <tbody>
         <tr><td>device controller</td><td>The electronics that operate a device, which the driver sees as command, status, and data registers.</td></tr>
-        <tr><td>device driver</td><td>Kernel code that implements open/read/write/… for one kind of device by programming its controller.</td></tr>
-        <tr><td>device manager</td><td>The I/O subsystem of the kernel, that is, a device-independent layer on top of the drivers.</td></tr>
+        <tr><td>device driver</td><td>Kernel code that implements open/read/write/… for one kind of device by reading and writing the registers of its controller.</td></tr>
+        <tr><td>device manager</td><td>The I/O subsystem of the kernel. It has a device-independent layer on top of the drivers.</td></tr>
         <tr><td>trap</td><td>An intentional exception, such as a system call. It is synchronous and returns to the next instruction.</td></tr>
         <tr><td>fault</td><td>A potentially recoverable error, such as a page fault. It is synchronous and may re-run the current instruction.</td></tr>
         <tr><td>interrupt</td><td>A signal from a device. It is asynchronous and returns to the next instruction.</td></tr>
         <tr><td>abort</td><td>A nonrecoverable hardware error. It never returns.</td></tr>
         <tr><td>interrupt vector</td><td>The table that maps exception numbers to handler addresses (the IDT on x86).</td></tr>
         <tr><td>block / character device</td><td>Addressable fixed-size blocks (disk) / a stream of bytes (keyboard).</td></tr>
-        <tr><td>blocking / non-blocking / async</td><td>Wait until done / return what is ready now / return now and finish the whole transfer later.</td></tr>
-        <tr><td>ioctl / fcntl</td><td>Device-specific commands / file and I/O settings (POSIX), beyond read and write.</td></tr>
+        <tr><td>blocking / non-blocking / async</td><td>The call waits until the I/O is done / returns what is ready now / returns now, and the whole transfer finishes later.</td></tr>
+        <tr><td>ioctl / fcntl</td><td>A call for device-specific commands / a call for file and I/O settings (POSIX). Both are for operations that are not a read or a write.</td></tr>
         <tr><td>major / minor number</td><td>Which driver / which of the devices of that driver a <code>/dev</code> node refers to.</td></tr>
-        <tr><td>polling, busy waiting</td><td>Repeatedly reading a status register until it changes, which keeps the CPU busy without useful work.</td></tr>
+        <tr><td>polling, busy waiting</td><td>Repeatedly reading a status register until it changes, which keeps the CPU busy but does no useful work.</td></tr>
       </tbody>
     </table>
   </div>
@@ -947,19 +947,19 @@ table.devs .mm { color: var(--co); font-weight: 600; }
       { id: 'sys', name: 'read() system call', tag: 'the program asks', cls: 'trap', sync: 'synchronous', ret: 'next',
         why: 'The program executed a system-call instruction on purpose. The kernel performs the read, and then it returns to the instruction after the call.' },
       { id: 'div', name: 'Divide by zero', tag: 'x = a / 0', cls: 'fault', sync: 'synchronous', ret: 'kill',
-        why: 'The divide instruction itself failed. The handler cannot fix the arithmetic. Therefore, on Linux, the process receives SIGFPE, and it dies unless it handles the signal.' },
+        why: 'The divide instruction itself caused the fault, and the handler cannot correct the calculation. On Linux, the process receives the signal SIGFPE, and it is killed if it does not handle the signal.' },
       { id: 'pf', name: 'Page fault', tag: 'page is on disk', cls: 'fault', sync: 'synchronous', ret: 'same',
-        why: 'The load could not finish, because its page is not in RAM. The OS loads the page and then re-runs the same load, which now succeeds.' },
+        why: 'The load could not finish because its page is not in RAM. The OS reads the page from disk, and then the CPU runs the same load again, which now succeeds.' },
       { id: 'seg', name: 'Segmentation fault', tag: '*NULL', cls: 'fault', sync: 'synchronous', ret: 'kill',
-        why: 'The address is not valid at all. Therefore, there is nothing for the handler to load. The process receives SIGSEGV.' },
+        why: 'The address does not belong to the process, so there is no page that the handler could load. The process receives the signal SIGSEGV.' },
       { id: 'disk', name: 'Disk read finished', tag: 'from the controller', cls: 'interrupt', sync: 'asynchronous', ret: 'next',
-        why: 'The disk controller raised an interrupt. The interrupt landed between two instructions of whatever was running. The handler records the completion, and the interrupted code continues with its next instruction.' },
+        why: 'The disk controller raised an interrupt, which the CPU handles between two instructions of the code that was running. The handler records that the read is done, and then the interrupted code continues with its next instruction.' },
       { id: 'nic', name: 'Packet arrived', tag: 'from the NIC', cls: 'interrupt', sync: 'asynchronous', ret: 'next',
-        why: 'The network card raised an interrupt. The instruction that it landed on had nothing to do with the network.' },
+        why: 'The network card raised an interrupt when the packet arrived. The program that was running at that time may have nothing to do with the network.' },
       { id: 'tick', name: 'Timer tick', tag: 'every few ms', cls: 'interrupt', sync: 'asynchronous', ret: 'next',
-        why: 'The timer is also a device. Through its interrupt, the scheduler of Lecture 6 takes the CPU back and possibly resumes a different process.' },
+        why: 'The timer is also a device. When its interrupt arrives, the scheduler of Lecture 6 gets to run, and it may resume a different process.' },
       { id: 'bus', name: 'Hardware bus failure', tag: 'machine check', cls: 'abort', sync: 'synchronous', ret: 'never',
-        why: 'The hardware can no longer be trusted. There is no instruction to go back to. Therefore, the OS logs what it can and then halts or panics.' },
+        why: 'The hardware no longer works correctly, so it is not safe to continue any program. The OS logs what it can and then halts or panics.' },
     ];
     const CLS = { trap: ['Trap', 'p'], fault: ['Fault', 'd'], interrupt: ['Interrupt', 'f'], abort: ['Abort', 'bad'] };
     const RET = { next: 'the next instruction', same: 'the same instruction', kill: 'nowhere, because the process is killed', never: 'never returns' };
@@ -1018,9 +1018,9 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     const svg = $('#io-svg');
     const X = (t) => 90 + t * 64, ARR = [[2, 40], [5, 30], [8, 30]];
     const MODES = [
-      { name: 'Blocking', segs: [[0, 8, 'blocked']], calls: [[0, 8, '100']], note: 'The process sits on the wait queue of the device from t = 0 until all 100 bytes arrive, at t = 8. This mode is simple to program. However, the process does nothing else in the meantime.' },
-      { name: 'Non-blocking', segs: [[0, 10, 'run']], calls: [[0, 0, '0'], [3, 3, '40'], [6, 6, '30'], [9, 9, '30']], note: 'Every call returns immediately with whatever has arrived, namely 0 (EAGAIN), then 40, 30, and 30. The program keeps running. However, it has to keep asking and put the pieces together.' },
-      { name: 'Asynchronous', segs: [[0, 10, 'run']], calls: [[0, 0, 'queued']], done: 8, note: 'The call returns immediately, and the request is queued. The program keeps computing. At t = 8, the kernel reports through a signal or a completion event that all 100 bytes are in the buffer.' },
+      { name: 'Blocking', segs: [[0, 8, 'blocked']], calls: [[0, 8, '100']], note: 'The process sits on the wait queue of the device from t = 0 until all 100 bytes have arrived at t = 8. This mode is simple to program, but the process cannot do anything else in the meantime.' },
+      { name: 'Non-blocking', segs: [[0, 10, 'run']], calls: [[0, 0, '0'], [3, 3, '40'], [6, 6, '30'], [9, 9, '30']], note: 'Every call returns immediately with the bytes that have arrived. The first call gets 0 bytes (EAGAIN), and the next ones get 40, 30, and 30. The program can do other work between the calls, but it has to call again and again and put the pieces together.' },
+      { name: 'Asynchronous', segs: [[0, 10, 'run']], calls: [[0, 0, 'queued']], done: 8, note: 'The call puts the request in a queue and returns immediately, so the program can do other work. At t = 8, the kernel tells the program through a signal or a completion event that all 100 bytes are in the buffer.' },
     ];
     function render(k) {
       const m = MODES[k];
@@ -1068,11 +1068,11 @@ table.devs .mm { color: var(--co); font-weight: 600; }
   /* ---------- §3.4 /dev node → driver ---------- */
   (function () {
     const DEV = [
-      { perm: 'crw-rw-rw-', grp: 'root', mj: 1, mn: 3, name: '/dev/null', drv: 'mem (drivers/char/mem.c)', fn: 'read_null', does: 'returns 0 immediately every time, which means end of file', minor: 'Minor 3 tells the mem driver to act as <code>null</code>. The same driver also serves <code>/dev/zero</code> (minor 5) and <code>/dev/random</code>.' },
-      { perm: 'crw-rw-rw-', grp: 'root', mj: 1, mn: 5, name: '/dev/zero', drv: 'mem (drivers/char/mem.c)', fn: 'read_zero', does: 'fills the buffer with as many zero bytes as requested', minor: 'It has the same major number as <code>/dev/null</code>, and therefore the same driver. Minor 5 selects <code>zero</code>.' },
-      { perm: 'brw-rw----', grp: 'disk', mj: 8, mn: 0, name: '/dev/sda', drv: 'sd, the SCSI disk driver', fn: 'blkdev_read_iter', does: 'goes through the block layer and page cache. On a miss, the driver programs the disk controller', minor: 'Minor 0 is the whole first disk.' },
-      { perm: 'brw-rw----', grp: 'disk', mj: 8, mn: 1, name: '/dev/sda1', drv: 'sd, the SCSI disk driver', fn: 'blkdev_read_iter', does: 'same path as /dev/sda, with offsets shifted to the start of partition 1', minor: 'Minor 1 is partition 1 of that disk. One driver serves many devices.' },
-      { perm: 'crw-r--r--', grp: 'root', mj: 511, mn: 0, name: '/dev/simple_char_driver', drv: 'simple_char_driver (your Basecamp 5 module)', fn: 'scd_read', does: 'copies bytes from its 900-byte kernel buffer with copy_to_user', minor: 'This device is yours. Your <code>file_operations</code>, registered against major 511, send <code>read()</code> here.' },
+      { perm: 'crw-rw-rw-', grp: 'root', mj: 1, mn: 3, name: '/dev/null', drv: 'mem (drivers/char/mem.c)', fn: 'read_null', does: 'always returns 0 immediately, which means end of file', minor: 'Minor 3 tells the mem driver to act as <code>null</code>. The same driver also serves <code>/dev/zero</code> (minor 5) and <code>/dev/random</code>.' },
+      { perm: 'crw-rw-rw-', grp: 'root', mj: 1, mn: 5, name: '/dev/zero', drv: 'mem (drivers/char/mem.c)', fn: 'read_zero', does: 'fills the buffer with as many zero bytes as requested', minor: 'It has the same major number as <code>/dev/null</code>, so it uses the same driver. Minor 5 tells the driver to act as <code>zero</code>.' },
+      { perm: 'brw-rw----', grp: 'disk', mj: 8, mn: 0, name: '/dev/sda', drv: 'sd, the SCSI disk driver', fn: 'blkdev_read_iter', does: 'looks for the data in the page cache first. If it is not there, the request goes through the block layer, and the driver sends a command to the disk controller', minor: 'Minor 0 is the whole first disk.' },
+      { perm: 'brw-rw----', grp: 'disk', mj: 8, mn: 1, name: '/dev/sda1', drv: 'sd, the SCSI disk driver', fn: 'blkdev_read_iter', does: 'does the same as for /dev/sda, but counts offsets from the start of partition 1', minor: 'Minor 1 is partition 1 of the first disk. It uses the same driver as the whole disk, because both have major 8.' },
+      { perm: 'crw-r--r--', grp: 'root', mj: 511, mn: 0, name: '/dev/simple_char_driver', drv: 'simple_char_driver (your Basecamp 5 module)', fn: 'scd_read', does: 'copies bytes from its 900-byte kernel buffer with copy_to_user', minor: 'You write this driver yourself. Your module registers its <code>file_operations</code> for major 511, so the kernel calls your function for each <code>read()</code>.' },
     ];
     function render(k) {
       const d = DEV[k];
@@ -1097,14 +1097,14 @@ table.devs .mm { color: var(--co); font-weight: 600; }
     let st = 'idle';
     const OK = { idle: { cmd: 'work' }, work: { fin: 'done' }, done: { ack: 'idle' } };
     const MSG = {
-      'idle>cmd': 'The driver wrote a command. The controller sets BUSY. As such, the device now works for exactly one app.',
-      'work>fin': 'The device finished. The controller clears BUSY and sets DONE. Therefore, the results are ready.',
-      'done>ack': 'The driver read the data and status, and then it cleared DONE. The device is idle and free for the next app.',
+      'idle>cmd': 'The driver wrote a command, so the controller set BUSY. The device is now working for exactly one app.',
+      'work>fin': 'The device finished, so the controller cleared BUSY and set DONE. The results are now ready.',
+      'done>ack': 'The driver read the data and status, and then it cleared DONE. The device is idle, so the next app can use it.',
       'idle>fin': 'There is nothing to finish, because the device is idle.',
       'idle>ack': 'There is no result to collect yet.',
-      'work>cmd': 'Rejected. The device is BUSY with another request. A second app has to wait until the device is idle again.',
-      'work>ack': 'Too early. DONE is not set yet. A polling driver would keep checking at this point.',
-      'done>cmd': 'Not yet. The previous results have not been collected. A new command now would overwrite them.',
+      'work>cmd': 'Rejected. The device is BUSY with another request, so a second app has to wait until the device is idle again.',
+      'work>ack': 'Too early. The device is still working, so DONE is not set yet. A polling driver would read the status register again.',
+      'done>cmd': 'Not yet. The driver has not collected the previous results, and a new command would overwrite them.',
       'done>fin': 'The device already finished.',
     };
     function render(msg, bad) {
@@ -1114,7 +1114,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
         c.style.strokeWidth = g.dataset.st === st ? 3 : '';
       });
       const b = st === 'work' ? 1 : 0, d = st === 'done' ? 1 : 0;
-      $('#st-out').innerHTML = `<b class="mono">BUSY ${b} · DONE ${d}</b> — ${bad ? '<span class="bad">' + msg + '</span>' : msg}`;
+      $('#st-out').innerHTML = `<b class="mono">BUSY ${b} · DONE ${d}</b>. ${bad ? '<span class="bad">' + msg + '</span>' : msg}`;
     }
     $$('#st-w [data-ev]').forEach((btn) => btn.addEventListener('click', () => {
       const ev = btn.dataset.ev, key = st + '>' + ev, nxt = OK[st][ev];
@@ -1168,7 +1168,7 @@ table.devs .mm { color: var(--co); font-weight: 600; }
         `<span>data[0]</span><span>${S.data}</span><span>command</span><span>${S.cmd}</span>`;
       $('#pw-trace').innerHTML = 'BUSY DONE<br>' + S.trace.map((t) => t.replace(/ /, '&nbsp;&nbsp;&nbsp;&nbsp;')).join('<br>');
       const tot = S.spins + S.useful, pct = tot ? Math.round(S.spins / tot * 100) : 0;
-      $('#pw-out').innerHTML = `useful statements <b>${S.useful}</b> · loop checks <b>${S.spins}</b> · <span class="${pct > 50 ? 'no' : ''}">${pct}% of the CPU work was spinning</span>` + (S.fin ? ' · <span class="ok">write complete</span>' : '');
+      $('#pw-out').innerHTML = `useful statements <b>${S.useful}</b> · loop checks <b>${S.spins}</b> · <span class="${pct > 50 ? 'no' : ''}">${pct}% of the CPU work was waiting in a loop</span>` + (S.fin ? ' · <span class="ok">write complete</span>' : '');
       $('#pw-step').disabled = S.fin || !!timer; $('#pw-run').disabled = S.fin || !!timer;
     }
     function reset() { if (timer) { clearInterval(timer); timer = null; } S = fresh(); render(); }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Syllabus · L00</title>
-<meta name="description" content="CSCI 3753 Lecture 00, interactive edition. It covers why we study operating systems when an LLM can write the code, what this course covers, and how to learn it, including the weekly rhythm, the six Basecamp labs, grading, and the AI policy.">
+<meta name="description" content="CSCI 3753 Lecture 00, interactive edition. It explains why we study operating systems when an LLM can write the code, what this course covers, and how to learn it, including the weekly schedule, the six Basecamp labs, grading, and the AI policy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -81,10 +81,10 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 00 · Interactive notes</div>
-    <h1>Why learn the machine<br>when a model <span class="accent">writes the code?</span></h1>
-    <p class="lede">An LLM can write a working <code>fork()</code> in seconds. However, this course is still worth sixteen weeks, for two reasons. First, a model cannot ask the right question or check its own answer. Second, AI systems themselves are built on operating-system ideas. In this lecture, we discuss why we study operating systems, what you will learn, and how to learn it.</p>
+    <h1>Why study operating systems<br>when an LLM <span class="accent">writes the code?</span></h1>
+    <p class="lede">An LLM (large language model) can write working code that calls <code>fork()</code> in seconds. This course is still worth sixteen weeks of your time, for two reasons. First, a model cannot ask the right question or check its own answer. Second, AI systems themselves are built on ideas from operating systems. In this lecture, we discuss why we study operating systems, what you will learn, and how to learn it.</p>
     <div class="promise">
-      <span>We ask three questions,</span><span class="mono">why · what · how</span><span>Then the pre-exam.</span>
+      <span>This lecture answers three questions,</span><span class="mono">why · what · how</span><span>After that, you take the pre-exam.</span>
     </div>
     <div class="cta-row">
       <a class="btn primary" href="#ch0">Begin ↓</a>
@@ -124,32 +124,32 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Why study operating systems now</h2>
-    <p class="ch-lede">An LLM can do almost everything, but not everything.</p>
+    <p class="ch-lede">An LLM can do almost everything, but there are still things that it cannot do. This chapter gives two reasons to study operating systems.</p>
   </div>
 
   <div class="sec" id="s0-1">
-    <h3><span class="sec-no">0.1</span>The honest question</h3>
+    <h3><span class="sec-no">0.1</span>Why spend a semester on this?</h3>
     <div class="prose">
-      <p>Ask a model for "a C program that starts a child process and waits for it," and it returns correct, commented code faster than you can type the prompt. You may wonder why we spend a semester on what the kernel does underneath.</p>
+      <p>Ask a model for "a C program that starts a child process and waits for it," and it returns correct, commented code faster than you can type the prompt. You may therefore wonder why we spend a semester on what the kernel does when this program runs.</p>
       <p data-step="1">There are two reasons.</p>
       <ol data-step="1">
-        <li><strong>An LLM cannot do everything.</strong> Only an expert can ask the right question, and only an expert can tell whether the answer is right.</li>
-        <li><strong>LLMs make computer systems more important, not less.</strong> Many core ideas in AI infrastructure come directly from classic computer systems, including the ones taught in this course.</li>
+        <li><strong>An LLM cannot do everything.</strong> Only an expert can ask the right question, and only an expert can tell whether the answer is correct.</li>
+        <li><strong>LLMs make computer systems more important.</strong> Many core ideas in AI infrastructure come directly from classic computer systems, including ideas that you will learn in this course.</li>
       </ol>
     </div>
   </div>
 
   <div class="sec" id="s0-2">
-    <h3><span class="sec-no">0.2</span>Reason 1. The right question, and the right check</h3>
-    <div class="prose"><p>In September 2026, OpenAI announced that its AI system had resolved a Millennium Prize Problem. Specifically, it showed that the 3D Navier–Stokes equations of fluid flow can blow up in finite time. Note who did what.</p></div>
+    <h3><span class="sec-no">0.2</span>Reason 1. Experts ask the question and check the answer</h3>
+    <div class="prose"><p>In September 2026, OpenAI announced that its AI system had resolved a Millennium Prize Problem. The system showed that the 3D Navier–Stokes equations, which describe how fluids flow, can blow up in finite time. The three boxes below show which part of this work the mathematicians did and which part the AI did.</p></div>
     <div class="opts3">
-      <div><span class="tag">Mathematicians · the question</span>Chose the problem and the approach. The approach built on human work, namely the "infinite cascade" constructions of Córdoba and Martínez-Zoroa, which use no computers at all.</div>
-      <div data-step="1"><span class="tag">AI agents · the search</span>Under the researchers' direction, about 10,000 agents ran for roughly 88 hours and produced the proof.</div>
-      <div data-step="2"><span class="tag">Mathematicians · the check</span>The proof was checked formally in Lean. However, humans still have to confirm that the statement Lean proved is the problem they set out to solve.</div>
+      <div><span class="tag">Mathematicians · the question</span>They chose the problem and the approach. The approach was based on earlier human work, the "infinite cascade" constructions of Córdoba and Martínez-Zoroa, which use no computers at all.</div>
+      <div data-step="1"><span class="tag">AI agents · the search</span>The researchers directed about 10,000 agents, which ran for roughly 88 hours and produced the proof.</div>
+      <div data-step="2"><span class="tag">Mathematicians · the check</span>The proof was checked formally in Lean, a program that checks proofs. However, humans still have to confirm that the statement proved in Lean is the problem that they wanted to solve.</div>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">The lesson</span>
-      <p>The model did the work that nobody could do by hand. However, it did not choose the question, and it could not certify its own answer. Experts did both. The same holds for operating systems. The model writes the code, and you decide what to ask for and whether to trust what comes back.</p>
+      <p>The model did work that nobody could do by hand. However, it did not choose the question, and it could not certify its own answer. Experts did both. The same is true for operating systems. The model writes the code, and you decide what to ask for and whether to trust the code that you get.</p>
     </div>
     <p class="prose small muted" data-step="2">The sources are Quanta Magazine, "AI Has Solved One of Math's $1 Million Millennium Prize Problems," Sept 8, 2026, and OpenAI, "On the Navier–Stokes Millennium Prize Problem."</p>
   </div>
@@ -158,24 +158,24 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     <h3><span class="sec-no">0.3</span>Asking the right question about a system</h3>
     <div class="two-up">
       <div class="prose">
-        <p>When you hand a broken program to an agent, what comes back depends on what you know to ask for.</p>
+        <p>When you give a broken program to an AI agent, the quality of the answer depends on how precisely you can describe the problem.</p>
         <ul>
-          <li data-step="1">"It's slow" gets guesses. "It spends 90% of its time blocked in <code>read</code>. Is it the disk or the pipe?" gets an answer you can verify.</li>
-          <li data-step="2">"It sometimes crashes" gets a rewrite. "Two threads update this list without a lock" gets a fix.</li>
-          <li data-step="3">"It ran out of memory" gets a bigger machine. "Resident memory grows by one page per request and never shrinks" gets the leak found.</li>
+          <li data-step="1">If you say "It's slow", the agent can only guess. If you say "It spends 90% of its time blocked in <code>read</code>. Is it the disk or the pipe?", you get an answer that you can verify.</li>
+          <li data-step="2">If you say "It sometimes crashes", the agent rewrites the program. If you say "Two threads update this list without a lock", it fixes the bug.</li>
+          <li data-step="3">If you say "It ran out of memory", the agent suggests a bigger machine. If you say "Resident memory grows by one page per request and never shrinks", it finds the memory leak.</li>
         </ul>
       </div>
       <div class="prose">
         <div class="note note-honest" data-step="3">
-          <span class="note-tag">The course in one line</span>
-          <p>Learn to <strong>observe</strong>, <strong>model</strong>, and <strong>reason about</strong> running systems. As such, you can direct an LLM at systems problems and treat its output as a hypothesis to verify, not an answer to trust.</p>
+          <span class="note-tag">The goal of this course</span>
+          <p>Learn to <strong>observe</strong>, <strong>model</strong>, and <strong>reason about</strong> running systems. With these skills, you can direct an LLM at systems problems, and you can treat its output as a hypothesis that you have to verify before you trust it.</p>
         </div>
       </div>
     </div>
   </div>
 
   <div class="sec" id="s0-4">
-    <h3><span class="sec-no">0.4</span>Checking the answer. Would you accept this code?</h3>
+    <h3><span class="sec-no">0.4</span>Would you accept this code?</h3>
     <div class="widget" id="sn-w">
       <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Four snippets that compile, run, and pass a quick test</span><button class="w-reset" type="button" id="sn-reset">Reset</button></div>
       <div class="controls">
@@ -189,30 +189,30 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
       </div>
       <div class="readout" id="sn-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="prose small muted">We do not expect you to spot these bugs today. However, by the lecture named under each snippet, you should spot them in seconds. This is the skill a model cannot supply, namely knowing which of its answers to distrust.</p>
+    <p class="prose small muted">We do not expect you to find these bugs today. After the lecture named under each snippet, you should be able to find them in seconds. A model cannot give you this skill, because it cannot tell you which of its own answers are wrong.</p>
   </div>
 
   <div class="sec" id="s0-5">
     <h3><span class="sec-no">0.5</span>Reason 2. LLMs make systems more important</h3>
     <div class="note note-key">
-      <span class="note-tag">vLLM, the paper's own words</span>
+      <span class="note-tag">From the paper on vLLM, a system that runs LLMs</span>
       <p>"We propose PagedAttention, an attention algorithm <strong>inspired by the classical virtual memory and paging techniques in operating systems</strong>." <span class="muted">Kwon et al., <em>Efficient Memory Management for Large Language Model Serving with PagedAttention</em>, SOSP 2023.</span></p>
     </div>
     <div class="table-wrap read-only" data-step="1">
       <table class="plain">
         <thead><tr><th>In an AI system</th><th>The OS idea underneath</th><th>Where</th></tr></thead>
         <tbody>
-          <tr><td><strong>PagedAttention</strong> (vLLM), in which the attention cache is divided into fixed-size blocks, and a per-request block table maps these blocks to non-contiguous GPU memory</td><td>Paging and page tables</td><td class="num">L14–L15</td></tr>
-          <tr><td>Serving many prompts at once, deciding which request gets the GPU for the next step and what happens to the requests that wait</td><td>CPU scheduling, with throughput, latency, fairness, and preemption</td><td class="num">L06–L07</td></tr>
+          <tr><td><strong>PagedAttention</strong> (vLLM), which divides the attention cache into fixed-size blocks and uses a block table for each request to map these blocks to non-contiguous GPU memory</td><td>Paging and page tables</td><td class="num">L14–L15</td></tr>
+          <tr><td>Serving many prompts at once, where the system decides which request gets the GPU for the next step and what happens to the requests that wait</td><td>CPU scheduling, with throughput, latency, fairness, and preemption</td><td class="num">L06–L07</td></tr>
           <tr><td>When GPU memory fills up, a request's cache is evicted or swapped out to CPU memory</td><td>Swapping and page replacement</td><td class="num">L15–L16</td></tr>
-          <tr><td>Training data loaders, in which worker processes feed data to the GPU through shared memory</td><td>Processes, IPC, shared memory</td><td class="num">L03–L04</td></tr>
+          <tr><td>Training data loaders, where worker processes pass data to the GPU through shared memory</td><td>Processes, IPC, shared memory</td><td class="num">L03–L04</td></tr>
           <tr><td>Coding agents run the commands they choose inside a sandbox</td><td>Dual mode, protection domains, access control</td><td class="num">L01, L22–L23</td></tr>
         </tbody>
       </table>
     </div>
     <div class="note note-honest" data-step="2">
       <span class="note-tag">The pattern</span>
-      <p>The ideas are fifty years old, and the hardware is new. Researchers who knew virtual memory recognized that GPU memory had the same problem, and they solved it first.</p>
+      <p>The hardware is new, but the ideas are fifty years old. Researchers who knew virtual memory saw that GPU memory had the same problem, so they were the first to solve it.</p>
     </div>
   </div>
 
@@ -227,28 +227,28 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>What you will learn</h2>
-    <p class="ch-lede">Eight parts, twenty-four lectures, six labs, one running Linux kernel.</p>
+    <p class="ch-lede">The course has eight parts, twenty-four lectures, and six labs, and all the labs use a running Linux kernel.</p>
   </div>
 
   <div class="sec" id="s1-1">
     <h3><span class="sec-no">1.1</span>Will I be able to write an OS?</h3>
     <div class="prose">
       <ul>
-        <li><strong>In principle, yes.</strong> This course covers every important part of a simple operating system, namely processes, scheduling, synchronization, memory, devices, files, and protection.</li>
-        <li data-step="1"><strong>In practice, slides and a textbook alone are not enough.</strong> Writing an OS requires reading hardware manuals and Linux source code, and writing and debugging a large amount of code.</li>
-        <li data-step="2">Therefore, the labs do not ask you to build an OS from scratch. Instead, they put you inside a <strong>real one</strong>, Linux 6.6, and ask you to observe it, predict its behavior, and build small pieces that run on it, namely a process tree walker, a bounded buffer, a page-replacement policy, and a device driver.</li>
+        <li><strong>In principle, yes.</strong> This course covers every important part of a simple operating system, which are processes, scheduling, synchronization, memory, devices, files, and protection.</li>
+        <li data-step="1"><strong>In practice, slides and a textbook alone are not enough.</strong> To write an OS, you also have to read hardware manuals and Linux source code, and write and debug a large amount of code.</li>
+        <li data-step="2">Therefore, the labs do not ask you to build an OS from scratch. You work with a <strong>real one</strong>, Linux 6.6. You observe it, predict its behavior, and build small programs that run on it, which are a process tree walker, a bounded buffer, a page-replacement policy, and a device driver.</li>
       </ul>
     </div>
     <div class="note note-key" data-step="2">
       <span class="note-tag">Textbook</span>
-      <p>Silberschatz, Galvin, and Gagne, <em>Operating System Concepts</em>, 10th edition. Each lecture lists its chapters. Arpaci-Dusseau, <em>Operating Systems: Three Easy Pieces</em> (free online), is a good second reading. The Linux source is browsable at <a href="https://elixir.bootlin.com/linux/v6.6/source" target="_blank" rel="noopener">elixir.bootlin.com</a>.</p>
+      <p>Silberschatz, Galvin, and Gagne, <em>Operating System Concepts</em>, 10th edition. Each lecture lists its chapters. Arpaci-Dusseau, <em>Operating Systems: Three Easy Pieces</em> (free online), is a good second book. You can browse the Linux source at <a href="https://elixir.bootlin.com/linux/v6.6/source" target="_blank" rel="noopener">elixir.bootlin.com</a>.</p>
     </div>
   </div>
 
   <div class="sec" id="s1-2">
     <h3><span class="sec-no">1.2</span>The course map</h3>
     <div class="widget" id="mp-w">
-      <div class="widget-head"><span class="chip">Explore</span><span class="w-title">Pick a part to see the question it answers, and where you meet it</span><button class="w-reset" type="button" id="mp-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Explore</span><span class="w-title">Click a part to see the question it answers, and its lectures and lab</span><button class="w-reset" type="button" id="mp-reset">Reset</button></div>
       <div class="widget-body">
         <div class="map" id="mp-grid"></div>
         <div class="legend" style="padding:10px 0 0">
@@ -265,16 +265,16 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   <div class="sec" id="s1-3">
     <h3><span class="sec-no">1.3</span>Six Basecamps</h3>
-    <div class="prose"><p>A basecamp is where climbers build their skills before the real climb. In this course, each lab is a camp. All labs run in the same <strong>course VM</strong> on your own laptop. The VM consists of QEMU, a pinned Linux 6.6 kernel, and a Debian root file system. As such, the VM behaves identically on every machine, including yours and the graders'.</p></div>
+    <div class="prose"><p>A basecamp is where climbers build their skills before the real climb, and each lab in this course is such a camp. All labs run in the same <strong>course VM</strong> (virtual machine) on your own laptop. The VM consists of QEMU, which simulates a computer, a Linux 6.6 kernel whose version is fixed, and a Debian root file system. Because everyone uses the same VM, it behaves identically on every machine, including yours and the graders'.</p></div>
     <div class="camps">
-      <div><span class="cn">Lab00 · Part I</span><span class="ct">Learning to See a Running System</span>Build the VM, then read the kernel's own view of processes, memory, and devices from <code>/proc</code>.</div>
-      <div data-step="1"><span class="cn">Lab01 · Part II</span><span class="ct">The Life and Times of a Process</span>Walk a process's ancestry, create children with fork, exec, and wait, and create zombies and orphans on purpose.</div>
+      <div><span class="cn">Lab00 · Part I</span><span class="ct">Learning to See a Running System</span>Build the VM, then read what the kernel reports about processes, memory, and devices in <code>/proc</code>.</div>
+      <div data-step="1"><span class="cn">Lab01 · Part II</span><span class="ct">The Life and Times of a Process</span>Follow a process to its parent and its parent's parent, create children with fork, exec, and wait, and create zombies and orphans on purpose.</div>
       <div data-step="1"><span class="cn">Lab02 · Part III</span><span class="ct">Sharing the CPU</span>Measure how the Linux scheduler divides the CPU by nice value, and what a real-time policy does to all other processes.</div>
       <div data-step="2"><span class="cn">Lab03 · Part IV</span><span class="ct">The Trouble with Threads</span>Make a race condition visible, then build a bounded buffer that is correct under any interleaving.</div>
       <div data-step="2"><span class="cn">Lab04 · Part V</span><span class="ct">Pages, Faults, and the Art of Eviction</span>Observe demand paging, then write a page-replacement policy and tune it against a simulator.</div>
-      <div data-step="2"><span class="cn">Lab05 · Part VI</span><span class="ct">Everything Is a File</span>Drive files with raw system calls, then write a character device driver, which is your own code running inside the kernel.</div>
+      <div data-step="2"><span class="cn">Lab05 · Part VI</span><span class="ct">Everything Is a File</span>Use files through raw system calls, then write a character device driver, which is your own code running inside the kernel.</div>
     </div>
-    <p class="prose small muted" data-step="2">You check your own work with <code>make check LAB=NN-name</code>. Grading re-runs the same checks. Therefore, a local pass is a grading pass.</p>
+    <p class="prose small muted" data-step="2">You check your own work with <code>make check LAB=NN-name</code>. Grading runs the same checks again, so if they pass on your machine, they also pass in grading.</p>
   </div>
 
   <div class="sec" id="s1-4">
@@ -286,7 +286,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
       </div>
       <div class="readout" id="tl-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="prose small muted">Labs overlap on purpose. The long labs span the midterm and spring break, so no exam falls on a lab deadline. The full schedule, with all dates, is on Canvas.</p>
+    <p class="prose small muted">The labs overlap on purpose. The long labs continue through the midterm and spring break, so that no exam falls on a lab deadline. The full schedule, with all dates, is on Canvas.</p>
   </div>
 
   <div class="ch-nav">
@@ -300,15 +300,15 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>How to learn it</h2>
-    <p class="ch-lede">A fixed weekly rhythm, clear grading, and as little AI as possible.</p>
+    <p class="ch-lede">This chapter explains what happens each week, how you are graded, and why you should use as little AI as possible.</p>
   </div>
 
   <div class="sec" id="s2-1">
-    <h3><span class="sec-no">2.1</span>The weekly rhythm</h3>
+    <h3><span class="sec-no">2.1</span>What happens each week</h3>
     <div class="opts3">
-      <div><span class="tag">Sunday · the switch</span>Every quiz, problem set, and lab opens and closes on a Sunday. There are no midweek deadlines. Canvas lists the exact time.</div>
-      <div data-step="1"><span class="tag">Tuesday · Thursday · lecture</span>One lecture per session, with interactive notes like this page. Read the textbook chapter before or after the lecture, whichever works for you. Note that the quizzes assume you have read it.</div>
-      <div data-step="2"><span class="tag">Friday · recitation</span>A worked example on the week's material, followed by lab help. All four sections follow the same plan, so attend any one of them, whichever one you are registered for.</div>
+      <div><span class="tag">Sunday · deadlines</span>Every quiz, problem set, and lab opens on a Sunday and closes on a Sunday, so there are no midweek deadlines. Canvas lists the exact time.</div>
+      <div data-step="1"><span class="tag">Tuesday · Thursday · lecture</span>Each session is one lecture, with interactive notes like this page. You can read the textbook chapter before or after the lecture, whichever works for you, but the quizzes assume that you have read it.</div>
+      <div data-step="2"><span class="tag">Friday · recitation</span>The recitation has a worked example on the week's material, and then lab help. All four sections follow the same plan, so attend any one of them, even if you are registered for another one.</div>
     </div>
     <div class="table-wrap read-only" data-step="3">
       <table class="plain">
@@ -321,7 +321,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
         </tbody>
       </table>
     </div>
-    <p class="prose" data-step="3"><strong>The exams come from the problem sets.</strong> Every question on the midterm and the final is a modified version of a problem set question. The numbers, the code, or the situation will change, but the method will not. The midterm draws on PS1 and PS2, and the final draws on PS3 and PS4. The problem sets also have questions that go beyond the exams. If you can solve every problem set question on your own, you are ready for the exams. The correct answers appear on Canvas after each problem set closes.</p>
+    <p class="prose" data-step="3"><strong>The exams come from the problem sets.</strong> Every question on the midterm and the final is a modified version of a problem set question. The numbers, the code, or the situation will be different, but the method to solve it will be the same. The midterm draws on PS1 and PS2, and the final draws on PS3 and PS4. The problem sets also have some questions that go beyond the exams. If you can solve every problem set question on your own, you are ready for the exams. The correct answers appear on Canvas after each problem set closes.</p>
   </div>
 
   <div class="sec" id="s2-2">
@@ -343,7 +343,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
       <div class="prose">
         <ul>
           <li data-step="1"><strong>Labs are individual.</strong> Do not share code. We check all submissions with automated similarity tools.</li>
-          <li data-step="1">We grade what is on GitHub at the deadline. Push early and often.</li>
+          <li data-step="1">We grade the version that is on GitHub at the deadline, so push early and often.</li>
           <li data-step="2">Late labs lose 10% per day. We <strong>drop your lowest lab grade</strong>.</li>
           <li data-step="2">Labs are written in C, and in shell where the lab says so.</li>
         </ul>
@@ -352,24 +352,24 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   </div>
 
   <div class="sec" id="s2-3">
-    <h3><span class="sec-no">2.3</span>AI in this course, as little as possible</h3>
+    <h3><span class="sec-no">2.3</span>Use as little AI as possible in this course</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Chapter 0 argued that an AI is only as good as the person who directs it and checks its work. This course is where you become that person. Therefore, <strong>please use AI as little as you can here</strong>.</p>
+        <p>Chapter 0 argued that an AI is only as good as the person who directs it and checks its work. In this course, you learn to become that person. Therefore, <strong>please use AI as little as you can here</strong>.</p>
         <ul>
-          <li data-step="1"><strong>You cannot check what you never learned.</strong> If a model explains <code>fork()</code> to you, you cannot tell a correct explanation from a fluent but wrong one. Build the mental model yourself first.</li>
-          <li data-step="1"><strong>Struggle is part of learning.</strong> Spending an evening stuck on a race condition and then finding it is exactly the experience that makes you fast later. A model that removes the struggle also removes the lesson.</li>
+          <li data-step="1"><strong>You cannot check what you never learned.</strong> If a model explains <code>fork()</code> to you, you cannot tell a correct explanation from one that is fluent but wrong. Build your own mental model first.</li>
+          <li data-step="1"><strong>Struggle is part of learning.</strong> When you spend an evening stuck on a race condition and then find it, you get exactly the experience that makes you fast later. A model that removes the struggle also removes the lesson.</li>
           <li data-step="2"><strong>Your submission must be your own.</strong> Nothing under a lab's <code>submit/</code> directory, neither the code nor the report, may come from a model. Quizzes and exams are your own work alone.</li>
         </ul>
       </div>
       <div class="prose">
         <div class="note note-key" data-step="1">
           <span class="note-tag">When you are stuck, go here first</span>
-          <p>The lecture notes and the textbook chapter, the man page (<code>man 2 fork</code>), the Linux source on elixir.bootlin.com, Friday recitation, office hours, and Piazza.</p>
+          <p>Use the lecture notes and the textbook chapter, the man page (<code>man 2 fork</code>), the Linux source on elixir.bootlin.com, Friday recitation, office hours, and Piazza.</p>
         </div>
         <div class="note note-honest" data-step="3">
           <span class="note-tag">Later, CSCI 4573</span>
-          <p>Once you have mastered the foundations, you can use AI as much as you like. In CSCI 4573, you will work with AI agents freely, as the expert who directs them and checks their output.</p>
+          <p>Once you have mastered the foundations, you can use AI as much as you like. In CSCI 4573, you will work with AI agents freely, because you will be the expert who directs them and checks their output.</p>
         </div>
       </div>
     </div>
@@ -389,10 +389,10 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li><strong>This course takes time.</strong> Four credits means about 4 hours per week in class and 8 to 12 hours outside of class, and more in some weeks.</li>
-          <li data-step="1"><strong>Start each lab the week it opens.</strong> Waiting until the last weekend is the most reliable way to fail a lab. Debugging is the slow part, and it does not compress.</li>
-          <li data-step="1"><strong>Work in small steps.</strong> Write a little code, run <code>make check</code>, and commit. Writing everything first and debugging it all at once is risky. Be prepared to discard code and start over.</li>
-          <li data-step="2"><strong>Be an active learner.</strong> Ask questions in lecture and recitation. Passive learning leads to disengagement.</li>
+          <li><strong>This course takes time.</strong> Because this is a four-credit course, expect about 4 hours per week in class and 8 to 12 hours outside of class, and more in some weeks.</li>
+          <li data-step="1"><strong>Start each lab the week it opens.</strong> If you wait until the last weekend, you are likely to fail the lab, because debugging is the slow part and you cannot rush it.</li>
+          <li data-step="1"><strong>Work in small steps.</strong> Write a little code, run <code>make check</code>, and commit. If you write everything first and debug it all at once, it is hard to find which part is wrong. Be prepared to throw away code and start over.</li>
+          <li data-step="2"><strong>Be an active learner.</strong> Ask questions in lecture and recitation. If you only listen, it is easy to lose interest.</li>
         </ul>
       </div>
       <div class="prose">
@@ -430,18 +430,18 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li><strong>Why.</strong> An LLM cannot do everything. Asking the right question and checking the answer still require an expert, as the Navier–Stokes proof shows. Further, AI infrastructure keeps borrowing from computer systems. For instance, vLLM applies virtual memory to the GPU.</li>
-          <li><strong>What.</strong> Eight parts, from processes to security, and six Basecamps inside a real Linux kernel.</li>
-          <li><strong>How.</strong> Sunday deadlines, an early start, small steps, and as little AI as possible. This course is where you build the judgment you will later apply with AI in CSCI 4573.</li>
+          <li><strong>Why.</strong> An LLM cannot do everything. As the Navier–Stokes proof shows, you still need an expert to ask the right question and to check the answer. AI infrastructure also uses many ideas from computer systems. For example, vLLM applies virtual memory to the GPU.</li>
+          <li><strong>What.</strong> The course has eight parts, from the foundations to security, and six Basecamps on a real Linux kernel.</li>
+          <li><strong>How.</strong> All deadlines are on Sundays. Start each lab early, work in small steps, and use as little AI as possible. In this course, you build the judgment that you will later need when you work with AI in CSCI 4573.</li>
         </ul>
       </div>
       <div class="prose">
         <div class="note note-lab">
           <span class="note-tag">Before next Tuesday</span>
-          <p><strong>Now.</strong> Take the pre-exam on Canvas (45 minutes, C and systems background). It is not graded. It tells you, and us, where you start.</p>
-          <p><strong>Friday.</strong> Recitation R01, C and the Linux command line.</p>
+          <p><strong>Now.</strong> Take the pre-exam on Canvas (45 minutes, C and systems background). It is not graded. It shows you, and us, what you already know.</p>
+          <p><strong>Friday.</strong> Go to recitation R01, C and the Linux command line.</p>
           <p><strong>This week.</strong> Start Lab00, which opened on Sunday. Build the course VM early, because the first build downloads and compiles a large amount of code. Quiz 1 is also open and covers L01–L02.</p>
-          <p><strong>Read.</strong> Silberschatz Ch. 1, for Lecture 01.</p>
+          <p><strong>Read.</strong> Silberschatz Ch. 1, which prepares you for Lecture 01.</p>
         </div>
       </div>
     </div>
@@ -514,22 +514,22 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
         test: 'Serves 20 requests correctly.',
         code: ['while (1) {', '    int c = accept(s, NULL, NULL);', '    if (fork() == 0) {', '        handle(c);', '        exit(0);', '    }', '    close(c);', '}'],
         bad: [6], where: 'L03 Process · Lab01',
-        why: 'The parent never calls <code>wait()</code>. As a result, every finished child remains as a <b>zombie</b> and holds a process-table entry. After a day of traffic, the server can no longer fork. The 20-request test does not show this.' },
+        why: 'The parent never calls <code>wait()</code>, so every child that has finished remains as a <b>zombie</b> and keeps its entry in the process table. After a day of traffic, the table is full and the server can no longer fork. A test with 20 requests is too short to show this.' },
       { n: 'A hit counter', ask: '"Count requests from 4 worker threads."',
         test: 'Prints 4000 for 4 × 1000 requests.',
         code: ['long hits = 0;', '', 'void *worker(void *arg) {', '    for (int i = 0; i < N; i++)', '        hits++;', '    return NULL;', '}'],
         bad: [4], where: 'L05 Thread, L08 Synchronization · Lab03',
-        why: '<code>hits++</code> is three steps, namely a load, an add, and a store. Two threads can load the same value, and both store value + 1. This is a <b>lost update</b>. With N = 1000, the threads rarely overlap, so the test passes. With N = 1,000,000 on several cores, the total comes up short, by a different amount on each run.' },
+        why: 'The CPU executes <code>hits++</code> in three steps, which are a load, an add, and a store. If two threads load the same value, both of them store value + 1, and one of the two increments is lost. This is called a <b>lost update</b>. With N = 1000, the threads rarely run at the same time, so the test passes. With N = 1,000,000 on several cores, the total is too small, by a different amount on each run.' },
       { n: 'A queue', ask: '"A thread-safe queue whose take() blocks until an item arrives."',
         test: 'Works every time with one producer and one consumer.',
         code: ['pthread_mutex_lock(&m);', 'if (count == 0)', '    pthread_cond_wait(&nonempty, &m);', 'item = buf[out];', 'out = (out + 1) % SIZE;', 'count--;', 'pthread_mutex_unlock(&m);'],
         bad: [1], where: 'L10 Monitors and Condition Variables · Lab03',
-        why: 'The check must be <code>while</code>, not <code>if</code>. A woken thread does not run immediately, so another consumer can take the item first, and wakeups can also be spurious. In either case, the thread removes an item from an empty buffer. One consumer never triggers this, and two consumers trigger it only rarely.' },
+        why: 'The check must be <code>while</code>, not <code>if</code>. A thread that is woken up does not run immediately, so another consumer can take the item first. A thread can also wake up without any signal, which is called a spurious wakeup. In both cases, the thread does not check the count again, so it removes an item from an empty buffer. This never happens with one consumer, and it happens only rarely with two.' },
       { n: 'Copying a file', ask: '"Read a 4 KB record from a file descriptor."',
         test: 'Works on a regular file on your laptop.',
         code: ['char buf[4096];', 'if (read(fd, buf, sizeof buf) < 0) {', '    perror("read");', '    return -1;', '}', 'process(buf, sizeof buf);'],
         bad: [1, 5], where: 'L02 OS Services, L17–L20 · Lab05',
-        why: '<code>read()</code> may return <b>fewer bytes than requested</b>, for example, from a pipe, a socket, a terminal, a device, or near the end of a file. The code ignores the returned count and processes garbage. A regular file on a local disk almost never triggers this. In contrast, the same code on a pipe does.' },
+        why: '<code>read()</code> may return <b>fewer bytes than requested</b>, for example, from a pipe, a socket, a terminal, a device, or near the end of a file. The code does not use the returned count, so it also processes the part of the buffer that was never filled. You almost never see this bug with a regular file on a local disk, but you do see it with a pipe.' },
     ];
     let k = 0, shown = false;
     $('#sn-tabs').innerHTML = SN.map((s, i) => `<button type="button" data-k="${i}">${s.n}</button>`).join('');
@@ -539,7 +539,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
       $$('#sn-tabs [data-k]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.k === k)));
       $('#sn-meta').innerHTML = `<span>Asked for ${s.ask}</span><span class="${shown ? 'no' : 'ok'}">${shown ? 'bug' : 'test passed'}</span><span class="muted">${s.test}</span>`;
       $('#sn-code').innerHTML = s.code.map((l, j) => `<span class="ln${shown && s.bad.includes(j) ? ' bad' : ''}">${esc(l) || ' '}</span>`).join('');
-      $('#sn-out').innerHTML = shown ? `${s.why} <span class="muted">· You will learn to spot it in ${s.where}.</span>` : 'It compiles without warnings, and the quick test passes. Would you merge it? Decide first, then press <b>Show the bug</b>.';
+      $('#sn-out').innerHTML = shown ? `${s.why} <span class="muted">· You will learn to find this bug in ${s.where}.</span>` : 'This code compiles without warnings, and the quick test passes. Decide whether you would accept it, and then press <b>Show the bug</b>.';
       $('#sn-show').textContent = shown ? 'Hide' : 'Show the bug';
     }
     const ctl = Academy.register('s0-4', { steps: SN.length * 2 - 1, readStep: 0, show });
@@ -552,14 +552,14 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* ---------- §1.2 course map ---------- */
   (function () {
     const P = [
-      ['I', 'Foundations', 'v', 'What is the one program that is always running, and how does every other program ask it for anything?', 'L01 Overview, L02 OS Services', 'Lab00 · Learning to See a Running System'],
-      ['II', 'Processes and threads', 'v', 'How does one machine run hundreds of programs, each of which behaves as if it had the machine to itself?', 'L03 Process, L04 IPC, L05 Thread', 'Lab01 · The Life and Times of a Process'],
-      ['III', 'CPU scheduling', 'v', 'Three hundred threads want to run and there are eight cores. Who runs next, and for how long?', 'L06 Scheduling, L07 More Scheduling', 'Lab02 · Sharing the CPU'],
-      ['IV', 'Synchronization and deadlock', 'c', 'Two threads add to one counter a million times each. Why is the total not two million, and how do you fix it without making everyone wait forever?', 'L08 Synchronization, L09 Semaphores, L10 Monitors, L11 Synchronization Examples, L12 Deadlocks', 'Lab03 · The Trouble with Threads'],
-      ['V', 'Memory', 'v', 'Every process thinks its memory starts at the same addresses. How, and what happens when memory runs out?', 'L13 Memory Management, L14 Paging, L15 Virtual Memory, L16 Paging Policy', 'Lab04 · Pages, Faults, and the Art of Eviction'],
-      ['VI', 'I/O and storage', 'p', 'What happens between your write() and the bits landing on a disk, and why is a keyboard a "file"?', 'L17 Device Manager, L18 Device Strategies, L19 Storage Management, L20 File System Implementation', 'Lab05 · Everything Is a File'],
-      ['VII', 'Networks and virtualization', 'p', 'How can your laptop run a whole second computer, the course VM, that does not know it is not real?', 'L21 Network and VMs', 'The course VM, which you use in every lab'],
-      ['VIII', 'Protection and security', 's', 'Who may do what to which resource, and how does the kernel enforce it when a program tries anyway?', 'L22 Protection, L23 Security', 'Recitation R13'],
+      ['I', 'Foundations', 'v', 'Which program is always running, and how do other programs ask it for a service?', 'L01 Overview, L02 OS Services', 'Lab00 · Learning to See a Running System'],
+      ['II', 'Processes and threads', 'v', 'How can one machine run hundreds of programs, when each program is written as if it had the whole machine?', 'L03 Process, L04 IPC, L05 Thread', 'Lab01 · The Life and Times of a Process'],
+      ['III', 'CPU scheduling', 'v', 'If three hundred threads want to run on eight cores, which one runs next, and for how long?', 'L06 Scheduling, L07 More Scheduling', 'Lab02 · Sharing the CPU'],
+      ['IV', 'Synchronization and deadlock', 'c', 'Two threads add to one counter a million times each. Why is the total not two million, and how do you fix it without making the threads wait forever?', 'L08 Synchronization, L09 Semaphores, L10 Monitors, L11 Synchronization Examples, L12 Deadlocks', 'Lab03 · The Trouble with Threads'],
+      ['V', 'Memory', 'v', 'How can every process use the same memory addresses, and what happens when memory runs out?', 'L13 Memory Management, L14 Paging, L15 Virtual Memory, L16 Paging Policy', 'Lab04 · Pages, Faults, and the Art of Eviction'],
+      ['VI', 'I/O and storage', 'p', 'What happens between your write() and the moment when the data is on the disk, and why is a keyboard a "file"?', 'L17 Device Manager, L18 Device Strategies, L19 Storage Management, L20 File System Implementation', 'Lab05 · Everything Is a File'],
+      ['VII', 'Networks and virtualization', 'p', 'How can your laptop run a second computer inside it, such as the course VM, and why does the OS in the VM not notice?', 'L21 Network and VMs', 'The course VM, which you use in every lab'],
+      ['VIII', 'Protection and security', 's', 'Who may use which resource, and how does the kernel stop a program that is not allowed to use it?', 'L22 Protection, L23 Security', 'Recitation R13'],
     ];
     const PIECE = { v: 'virtualization', c: 'concurrency', p: 'persistence', s: 'protection' };
     let sel = 0;
@@ -644,7 +644,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* ---------- §2.5 allowed or not ---------- */
   (function () {
     const C = [
-      ['Read the lecture notes and <code>man 2 fork</code> to understand why <code>fork()</code> returns twice.', true, 'Allowed. This is exactly where to start.'],
+      ['Read the lecture notes and <code>man 2 fork</code> to understand why <code>fork()</code> returns twice.', true, 'Allowed. This is the right place to start.'],
       ['Post your failing <code>make check</code> output on Piazza and ask what the error means.', true, 'Allowed. Include the full error, but leave out large chunks of your code.'],
       ['Have a model write your lab\'s C file, then rename the variables so it looks like yours.', false, 'Not allowed. Code under <code>submit/</code> must be your own, whether or not the variables are renamed.'],
       ['Give a model your measurements and let it draft the answers in <code>report.md</code>.', false, 'Not allowed. The report is part of the submission, and its reasoning is what we grade.'],
@@ -658,7 +658,7 @@ table.plain td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
         return `<div class="row${cls}"><span>${t}</span><span class="seg"><button type="button" data-i="${i}" data-v="1" aria-pressed="${p === true}">Allowed</button><button type="button" data-i="${i}" data-v="0" aria-pressed="${p === false}">Not allowed</button></span><span class="why">${why}</span></div>`;
       }).join('');
       const done = pick.filter((p) => p != null).length, right = pick.filter((p, i) => p === C[i][1]).length;
-      $('#ai-out').innerHTML = done < C.length ? `${done} of ${C.length} decided.` : right === C.length ? 'All six are correct. Learn from the course, from people, and from your own experiments. However, what you hand in must be yours alone.' : `${right} of ${C.length} are correct. Review the red ones. What you hand in must be yours alone.`;
+      $('#ai-out').innerHTML = done < C.length ? `${done} of ${C.length} decided.` : right === C.length ? 'All six are correct. You can learn from the course, from other people, and from your own experiments. However, what you hand in must be yours alone.' : `${right} of ${C.length} are correct. Read the explanations of the red ones again. What you hand in must be yours alone.`;
     }
     $('#ai-list').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { pick[+b.dataset.i] = b.dataset.v === '1'; render(); } });
     $('#ai-reset').addEventListener('click', () => { pick.fill(null); render(); });

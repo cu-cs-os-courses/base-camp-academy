@@ -69,8 +69,8 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <canvas class="hero-canvas" id="hero-canvas" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 09 · Interactive notes</div>
-    <h1>A counter that <span class="accent">remembers</span></h1>
-    <p class="lede">Lecture 08 ended with a lost wakeup, in which a signal sent before anyone waited was forgotten. Dijkstra's semaphore fixes this problem with an integer that counts and a queue of sleeping processes. This one primitive gives you locks, counts of free slots and full slots, and a correct bounded buffer. However, it also gives you new ways to deadlock.</p>
+    <h1>Waiting and waking with <span class="accent">semaphores</span></h1>
+    <p class="lede">At the end of Lecture 08, a wakeup was lost because it was sent before the other process was sleeping. Dijkstra's semaphore solves this problem with an integer, which counts the wakeups, and a queue of sleeping processes. In this lecture, you will learn how to use semaphores as locks, how to count free and full slots with them, and how to build a correct bounded buffer. We also look at mistakes that cause deadlock and starvation.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">critical sections, spinlocks, sleep/wakeup</span><span>from Lecture 08.</span>
     </div>
@@ -107,7 +107,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>The semaphore</h2>
-    <p class="ch-lede">An integer, a queue, and two atomic operations.</p>
+    <p class="ch-lede">A semaphore consists of an integer and a queue of waiting processes. A process uses it through two atomic operations.</p>
   </div>
 
   <div class="sec" id="s0-1">
@@ -115,32 +115,32 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>A <strong>semaphore</strong> S is an abstract data type proposed by Edsger Dijkstra. It is more than an atomic variable, because it also holds a <strong>queue</strong> of waiting processes.</li>
-          <li>It is accessed only through two operations, and each operation is <strong>atomic</strong>.
+          <li>A <strong>semaphore</strong> S is an abstract data type proposed by Edsger Dijkstra. It has an integer value, like an atomic variable, but it also has a <strong>queue</strong> of waiting processes.</li>
+          <li>A process can use it only through two operations, and each operation is <strong>atomic</strong>.
             <ul>
               <li><code>wait()</code>, originally <strong>P()</strong>, from the Dutch <em>proberen</em>, "to test", and</li>
               <li><code>signal()</code>, originally <strong>V()</strong>, from <em>verhogen</em>, "to increase".</li>
             </ul></li>
-          <li>P decrements the value. If the result is negative, the caller joins the queue and sleeps. V increments the value. If the result is still ≤ 0, at least one process is waiting. Therefore, V wakes one of them.</li>
-          <li>A negative value <strong>−n</strong> means n processes are waiting. A positive value is the number of P's that can pass without sleeping.</li>
+          <li>P decrements the value. If the result is negative, the calling process joins the queue and sleeps. V increments the value. If the result is still ≤ 0, at least one process is waiting in the queue, so V wakes one of them.</li>
+          <li>A negative value <strong>−n</strong> means that n processes are waiting. A positive value n means that the next n calls to P return without sleeping.</li>
         </ul>
       </div>
       <div class="code"><span class="ln"><span class="kw">typedef struct</span> {</span><span class="ln">    <span class="kw">int</span> value;</span><span class="ln">    PID *list[];      <span class="c">// sleeping processes</span></span><span class="ln">} semaphore;</span><span class="ln"> </span><span class="ln">P(semaphore *s) {</span><span class="ln">    s-&gt;value--;</span><span class="ln">    <span class="kw">if</span> (s-&gt;value &lt; 0) {</span><span class="ln">        add this process to s-&gt;list;</span><span class="ln">        sleep();</span><span class="ln">    }</span><span class="ln">}</span><span class="ln">V(semaphore *s) {</span><span class="ln">    s-&gt;value++;</span><span class="ln">    <span class="kw">if</span> (s-&gt;value &lt;= 0) {</span><span class="ln">        remove a process Q from s-&gt;list;</span><span class="ln">        wakeup(Q);</span><span class="ln">    }</span><span class="ln">}</span></div>
     </div>
     <div class="note note-key">
       <span class="note-tag">Why the wakeup is no longer lost</span>
-      <p>The value <em>remembers</em>. A V that comes before any P raises the value. The later P then finds the value positive and does not sleep. In addition, P runs atomically, so "check and go to sleep" is a single step. As such, both flaws of Lecture 08's sleep/wakeup are gone.</p>
+      <p>The value <em>records</em> every V. If V comes before P, it raises the value, so the later P finds a positive value and does not sleep. Also, P is atomic, so no wakeup can arrive between the check and the sleep. These were the two problems of sleep and wakeup in Lecture 08.</p>
     </div>
     <div class="note note-honest">
-      <span class="note-tag">Where the spinning went</span>
-      <p>P and V must themselves be atomic. Therefore, they are built from more basic primitives, namely a spinlock, or disabled interrupts on one core. This primitive is held only while the few instructions of P or V run. As a result, some busy waiting remains. However, it is short and bounded, and it no longer lasts as long as a whole critical section.</p>
+      <span class="note-tag">Busy waiting inside P and V</span>
+      <p>P and V have to be atomic, so the OS implements them with a spinlock, or by disabling interrupts on one core. With a spinlock, a process may still spin while another process is inside P or V. This busy waiting is short and bounded, because P and V have only a few instructions. Without semaphores, a process would spin for as long as the whole critical section of another process.</p>
     </div>
   </div>
 
   <div class="sec" id="s0-2">
-    <h3><span class="sec-no">0.2</span>Play with one semaphore</h3>
+    <h3><span class="sec-no">0.2</span>Try one semaphore</h3>
     <div class="widget" id="sp-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Four processes, one semaphore</span><button class="w-reset" type="button" id="sp-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Four processes that share one semaphore</span><button class="w-reset" type="button" id="sp-reset">Reset</button></div>
       <div class="controls">
         <label class="ctl-label" for="sp-init">initial value <select id="sp-init"><option value="0">0</option><option value="1" selected>1 (binary)</option><option value="2">2</option><option value="3">3</option></select></label>
         <span class="seg" aria-label="Queue order" id="sp-q"><span class="seg-label">wake</span><button type="button" data-q="fifo">oldest first (FIFO)</button><button type="button" data-q="lifo">newest first (LIFO)</button></span>
@@ -152,20 +152,20 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       </div>
       <div class="readout" id="sp-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Click P() to request and V() to release. A process that has passed P is "inside" until it calls V. We use the starvation script again in §2.2.</p>
+    <p class="small muted prose read-only">Click P() to enter and V() to leave. After a process passes P, it is "inside" until it calls V. You will need the starvation script in §2.2.</p>
   </div>
 
   <div class="sec" id="s0-3">
     <h3><span class="sec-no">0.3</span>Binary semaphores are locks</h3>
     <div class="two-up">
       <div class="prose">
-        <p>Initialize S to 1, and bracket the critical section with <code>P(S)</code> and <code>V(S)</code>. The first process to pass drops S to 0. Any other process that arrives drops S below 0 and sleeps, <strong>without busy waiting</strong>. A semaphore whose value stays at 0 or 1 in this way is a <strong>binary semaphore</strong>. It works like a mutex lock. In contrast, the general kind, whose value can go above 1, is a <strong>counting semaphore</strong>.</p>
+        <p>To protect a critical section, initialize S to 1, call <code>P(S)</code> before the critical section, and call <code>V(S)</code> after it. The first process changes S to 0 and enters. If another process arrives now, it makes S negative and sleeps, <strong>without busy waiting</strong>, until a V wakes it. A semaphore used in this way, whose value is never larger than 1, is called a <strong>binary semaphore</strong>. It works like a mutex lock. A semaphore whose value can be larger than 1 is called a <strong>counting semaphore</strong>.</p>
       </div>
       <div class="code"><span class="ln">semaphore S;  S.value = 1;</span><span class="ln"><span class="kw">int</span> counter;</span><span class="ln"> </span><span class="ln"><span class="c">// Producer        // Consumer</span></span><span class="ln">P(S);              P(S);</span><span class="ln cs">counter++;         counter--;</span><span class="ln">V(S);              V(S);</span></div>
     </div>
     <div class="note note-honest">
-      <span class="note-tag">Same as a mutex? Almost</span>
-      <p>A mutex has an <strong>owner</strong>. Only the thread that locked it may unlock it, and POSIX can detect violations of this rule. In contrast, a semaphore has no owner. Any process may call V. This property makes semaphores useful for signaling between processes, and the next chapter relies on it.</p>
+      <span class="note-tag">Difference from a mutex</span>
+      <p>A mutex has an <strong>owner</strong>. Only the thread that locked it may unlock it, and POSIX can detect violations of this rule. A semaphore has no owner, so any process may call V, even if it never called P. One process can therefore use a semaphore to signal another process, and we will do this in the next chapter.</p>
     </div>
   </div>
 
@@ -175,11 +175,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">A semaphore's value is −2. What does that mean?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="A negative value is not an error in this implementation. It counts sleepers.">It is corrupted, because values cannot be negative.</button>
+          <button type="button" class="q-opt" data-why="A negative value is not an error in this implementation. It tells how many processes are sleeping.">It is corrupted, because values cannot be negative.</button>
           <button type="button" class="q-opt" data-ok>Two processes are asleep in its queue, and the next two V's will each wake one.</button>
-          <button type="button" class="q-opt" data-why="The number of processes that can pass freely is the positive value, and here it is zero.">Two more processes can pass P without sleeping.</button>
+          <button type="button" class="q-opt" data-why="Only a positive value lets processes pass P without sleeping. Here the value is negative, so the next process also sleeps.">Two more processes can pass P without sleeping.</button>
         </div>
-        <div class="q-fb ok">Right. In this version of P and V, −value is the queue length. Note that POSIX's <code>sem_getvalue</code> may report 0 instead.</div>
+        <div class="q-fb ok">Right. In this version of P and V, a negative value −n means that n processes are in the queue. In POSIX, <code>sem_getvalue</code> may report 0 in this case.</div>
         <div class="q-fb no">Not quite. Try it in §0.2.</div>
       </div>
     </div>
@@ -196,33 +196,33 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>The bounded buffer, solved</h2>
-    <p class="ch-lede">Three semaphores, each with one job.</p>
+    <p class="ch-lede">We now solve the producer–consumer problem from Lecture 08 with three semaphores. Each semaphore is used for one goal.</p>
   </div>
 
   <div class="sec" id="s1-1">
     <h3><span class="sec-no">1.1</span>Three goals, three semaphores</h3>
     <div class="prose">
-      <p>An ideal bounded-buffer solution meets the three goals below.</p>
+      <p>A good solution to the bounded buffer has to meet three goals, and we use one semaphore for each goal.</p>
     </div>
     <div class="opts3">
-      <div><span class="tag">Goal 1</span>The producer sleeps when the buffer is full. <b>space_avail</b> is a counting semaphore initialized to MAX that counts empty slots. Each produce takes one, and when the value reaches 0, the producer blocks.</div>
-      <div><span class="tag">Goal 2</span>The consumer sleeps when the buffer is empty. <b>item_avail</b> is a counting semaphore initialized to 0 that counts full slots. The producer increments it, and each consume takes one. When the value reaches 0, the consumer blocks.</div>
-      <div><span class="tag">Goal 3</span>Mutual exclusion on the buffer while it is partially full. <b>mutex</b> is a binary semaphore initialized to 1 that protects <code>buffer</code>, <code>in</code>, and <code>out</code>.</div>
+      <div><span class="tag">Goal 1</span>The producer sleeps when the buffer is full. <b>space_avail</b> is a counting semaphore that counts the empty slots, so it is initialized to MAX. The producer calls P on it before it adds an item. When the value is 0, there is no empty slot, and the producer blocks.</div>
+      <div><span class="tag">Goal 2</span>The consumer sleeps when the buffer is empty. <b>item_avail</b> is a counting semaphore that counts the full slots, so it is initialized to 0. The producer increments it after adding an item, and the consumer calls P on it before taking one. When the value is 0, the consumer blocks.</div>
+      <div><span class="tag">Goal 3</span>When the buffer is partially full, both can run, so they need mutual exclusion on the buffer. <b>mutex</b> is a binary semaphore initialized to 1. It protects <code>buffer</code>, <code>in</code>, and <code>out</code>.</div>
     </div>
     <div class="pair">
       <div class="code"><span class="ln">semaphore mutex = 1;</span><span class="ln">semaphore space_avail = MAX;</span><span class="ln">semaphore item_avail = 0;</span><span class="ln"><span class="c">// Producer</span></span><span class="ln"><span class="kw">while</span> (true) {</span><span class="ln">    produce(next_produced);</span><span class="ln">    P(space_avail);</span><span class="ln">    P(mutex);</span><span class="ln cs">    buffer[in] = next_produced;</span><span class="ln cs">    in = (in + 1) % MAX;</span><span class="ln">    V(mutex);</span><span class="ln">    V(item_avail);</span><span class="ln">}</span></div>
       <div class="code"><span class="ln"> </span><span class="ln"> </span><span class="ln"> </span><span class="ln"><span class="c">// Consumer</span></span><span class="ln"><span class="kw">while</span> (true) {</span><span class="ln">    P(item_avail);</span><span class="ln">    P(mutex);</span><span class="ln cs">    next_consumed = buffer[out];</span><span class="ln cs">    out = (out + 1) % MAX;</span><span class="ln">    V(mutex);</span><span class="ln">    V(space_avail);</span><span class="ln">    consume(next_consumed);</span><span class="ln">}</span></div>
     </div>
-    <p class="prose">There is no busy waiting anywhere. Note the pairing. The producer <em>waits</em> on space and <em>signals</em> items, and the consumer does the reverse. This pairing relies on the no-owner property of §0.3.</p>
+    <p class="prose">No process spins in this code, because a process that has to wait sleeps in P. For the two counting semaphores, P and V are called by different processes. The producer <em>waits</em> for space and <em>signals</em> items, and the consumer waits for items and signals space. This is possible because a semaphore has no owner (§0.3).</p>
   </div>
 
   <div class="sec" id="s1-2">
-    <h3><span class="sec-no">1.2</span>Run it, with many producers and consumers</h3>
+    <h3><span class="sec-no">1.2</span>Several producers and consumers</h3>
     <div class="prose">
-      <p>In this section, we check whether the solution still works with several producers and several consumers. Step each process yourself, or let a random scheduler interleave them. Then break the solution by removing the mutex or by swapping the producer's two P's.</p>
+      <p>The same code also works with several producers and several consumers, and you can check this in the widget. Run each process step by step, or let a random scheduler choose the order. Then remove the mutex, or swap the producer's two P's, to see how the solution fails.</p>
     </div>
     <div class="widget" id="bb-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Bounded buffer with semaphores, MAX = 4</span><button class="w-reset" type="button" id="bb-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Bounded buffer with MAX = 4</span><button class="w-reset" type="button" id="bb-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Variant" id="bb-v"><button type="button" data-v="ok">correct</button><button type="button" data-v="nomutex">no mutex</button><button type="button" data-v="swap">P's swapped</button></span>
         <label class="ctl-label" for="bb-np">producers <select id="bb-np"><option>1</option><option selected>2</option></select></label>
@@ -237,7 +237,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       </div>
       <div class="readout" id="bb-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">Each line is one atomic step. A blocked process's button is disabled until a V wakes it, and the process then continues after its P. "Random ×50" stops early at the first error or deadlock.</p>
+    <p class="small muted prose read-only">Each line is one atomic step. When a process is blocked, you cannot click its button until a V wakes it. The process then continues after its P. "Random ×50" stops early at the first error or deadlock.</p>
   </div>
 
   <div class="sec" id="s1-3">
@@ -246,11 +246,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="code"><span class="ln"><span class="c">// Producer</span></span><span class="ln"><span class="kw">while</span> (true) {</span><span class="ln">    produce(next_produced);</span><span class="ln">    <span class="kw">while</span> ((in + 1) % MAX == out);</span><span class="ln">    buffer[in] = next_produced;</span><span class="ln">    in = (in + 1) % MAX;</span><span class="ln">}</span></div>
       <div class="code"><span class="ln"><span class="c">// Consumer</span></span><span class="ln"><span class="kw">while</span> (true) {</span><span class="ln">    <span class="kw">while</span> (in == out);</span><span class="ln">    next_consumed = buffer[out];</span><span class="ln">    out = (out + 1) % MAX;</span><span class="ln">    consume(next_consumed);</span><span class="ln">}</span></div>
     </div>
-    <p class="prose">This solution has no counter and no locks. The producer writes only <code>in</code>, and the consumer writes only <code>out</code>. Think about each question below before you open it.</p>
-    <details class="fold"><summary>Does it work for one producer and one consumer?</summary><div class="prose"><p>Yes. Each shared variable has exactly one writer. Therefore, there is no read-modify-write race. The producer fills a slot <em>before</em> it advances <code>in</code>, so the consumer never reads a slot that is not ready. Note that on modern hardware, this solution needs memory-ordering guarantees, which is the same caveat as for Peterson's solution in Lecture 08.</p></div></details>
-    <details class="fold"><summary>What are its limitations?</summary><div class="prose"><p>First, it <strong>busy-waits</strong> in both <code>while</code> loops. Second, it holds only <strong>MAX − 1</strong> items. The test for "full" is <code>(in + 1) % MAX == out</code>, because <code>in == out</code> already means "empty". As a result, one slot is always unused.</p></div></details>
-    <details class="fold"><summary>Does it work for several producers or consumers?</summary><div class="prose"><p>No. Two producers can both see a free slot, both write <code>buffer[in]</code>, and both advance <code>in</code>. As a result, one item is overwritten and one slot is skipped. This is exactly the "no mutex" failure in §1.2.</p></div></details>
-    <details class="fold"><summary>Which solution is more general?</summary><div class="prose"><p>The semaphore solution is more general. It handles any number of producers and consumers, uses all MAX slots, and sleeps instead of spinning. In contrast, the lock-free version is a special case for exactly one producer and one consumer.</p></div></details>
+    <p class="prose">This solution uses no counter, no semaphores, and no locks. The producer changes only <code>in</code>, and the consumer changes only <code>out</code>. Try to answer each question below before you open it.</p>
+    <details class="fold"><summary>Does it work for one producer and one consumer?</summary><div class="prose"><p>Yes. Only one process writes each shared variable, so no update can be lost as with the counter in Lecture 08. The producer fills a slot <em>before</em> it advances <code>in</code>, so the consumer never reads a slot that is not ready. On modern hardware, the loads and stores also have to happen in program order, as for Peterson's solution in Lecture 08.</p></div></details>
+    <details class="fold"><summary>What are its limitations?</summary><div class="prose"><p>First, it <strong>busy-waits</strong> in both <code>while</code> loops. Second, it holds only <strong>MAX − 1</strong> items. If all MAX slots were full, <code>in == out</code> would be true, but this already means "empty". The producer therefore stops one slot earlier, when <code>(in + 1) % MAX == out</code>, so one slot is always unused.</p></div></details>
+    <details class="fold"><summary>Does it work for several producers or consumers?</summary><div class="prose"><p>No. Two producers can see the same free slot, and both write to <code>buffer[in]</code>, so one item is overwritten. Then both advance <code>in</code>, so one slot is skipped. This is the same failure as "no mutex" in §1.2.</p></div></details>
+    <details class="fold"><summary>Which solution is more general?</summary><div class="prose"><p>The semaphore solution is more general. It works for any number of producers and consumers, it uses all MAX slots, and a waiting process sleeps and does not spin. The version without locks works only for one producer and one consumer.</p></div></details>
   </div>
 
   <div class="sec" id="q1">
@@ -259,11 +259,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">Why is <code>item_avail</code> initialized to 0 and <code>space_avail</code> to MAX?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-ok>At the start, the buffer holds 0 items and MAX free slots, and each semaphore counts one of the two.</button>
-          <button type="button" class="q-opt" data-why="Both are counting semaphores. Neither is used as a lock.">item_avail is a lock and space_avail is a counter.</button>
-          <button type="button" class="q-opt" data-why="With item_avail = MAX, the consumer would read MAX slots that were never written.">They could be swapped with no effect.</button>
+          <button type="button" class="q-opt" data-ok>At the start, the buffer has 0 items and MAX free slots, and each semaphore counts one of the two.</button>
+          <button type="button" class="q-opt" data-why="Both are counting semaphores. The lock in this solution is mutex.">item_avail is a lock and space_avail is a counter.</button>
+          <button type="button" class="q-opt" data-why="With item_avail = MAX, the consumer would not wait, and it would read MAX slots that were never written.">They could be swapped with no effect.</button>
         </div>
-        <div class="q-fb ok">Right. Their sum is always MAX, apart from the items in transit between a P and a V.</div>
+        <div class="q-fb ok">Right. Their sum is always MAX, except while a process is between its P and its V.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -280,17 +280,17 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>What can go wrong</h2>
-    <p class="ch-lede">Semaphores are powerful but unstructured. Nothing checks whether P and V are used correctly.</p>
+    <p class="ch-lede">Semaphores solve many problems, but nothing checks whether a program uses P and V correctly. This chapter shows what happens when it does not.</p>
   </div>
 
   <div class="sec" id="s2-1">
     <h3><span class="sec-no">2.1</span>Deadlock</h3>
     <div class="prose">
-      <p>Consider two shared resources, R1 and R2. Each is guarded by a binary semaphore, namely Q for R1 and S for R2. P1 locks S and then Q, and P2 locks Q and then S. If each process gets its first lock, each blocks on the other's lock. As a result, the V's that would wake them never run.</p>
-      <p>No rule enforces the order in which P and V are called. As more processes share more semaphores, the potential for deadlock grows. Lecture 12 covers deadlock in full.</p>
+      <p>Consider two shared resources, R1 and R2. Each one is protected by a binary semaphore, which is Q for R1 and S for R2. P1 locks S and then Q, and P2 locks Q and then S. Suppose that P1 gets S and P2 gets Q. Now P1 waits for Q and P2 waits for S, so both sleep. Neither process can reach the V that would wake the other one, so they sleep forever. This is called a deadlock.</p>
+      <p>Nothing forces processes to call P and V in the same order. Therefore, a deadlock becomes more likely when more processes share more semaphores. We discuss deadlock in detail in Lecture 12.</p>
     </div>
     <div class="widget" id="dl-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Opposite lock order</span><button class="w-reset" type="button" id="dl-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">Two processes that lock in opposite order</span><button class="w-reset" type="button" id="dl-reset">Reset</button></div>
       <div class="controls">
         <label class="ctl-label"><input type="checkbox" id="dl-fix"> fix by having P2 also take S before Q</label>
         <button type="button" class="btn" id="dl-r1">Random step</button>
@@ -307,21 +307,21 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>Starvation</h3>
     <div class="prose">
-      <p>Three processes share one binary semaphore S, which guards R1 and R2. The resource can pass back and forth between P1 and P2 while P3 never gets it. Which process wakes depends on how the semaphore picks from its queue and on scheduling. Run the starvation script in §0.2 with each wake order.</p>
+      <p>Three processes share one binary semaphore S, which protects R1 and R2. It is possible that only P1 and P2 get S, one after the other, and P3 never gets it. This depends on scheduling and on which process V wakes when several are in the queue. To see the difference, run the starvation script in §0.2 with each wake order.</p>
       <ul>
-        <li><strong>LIFO</strong> (newest first). P1 and P2 hand S to each other forever. P3, which queued first, <strong>starves</strong>.</li>
-        <li><strong>FIFO</strong> (oldest first). P3 is woken at the first V. A FIFO queue gives bounded waiting.</li>
+        <li><strong>LIFO</strong> (newest first). V always wakes the process that came last. P1 and P2 keep waking each other, and P3, which came first, <strong>starves</strong>.</li>
+        <li><strong>FIFO</strong> (oldest first). The first V wakes P3, because it has waited the longest. A FIFO queue gives bounded waiting.</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s2-3">
-    <h3><span class="sec-no">2.3</span>Simple mistakes, big consequences</h3>
+    <h3><span class="sec-no">2.3</span>Common mistakes with P and V</h3>
     <div class="prose">
-      <p>In the widget below, P1 is correct, and P2 contains one of the classic programming mistakes. Pick a mistake and run it.</p>
+      <p>In the widget below, P1 is correct, and P2 has one common programming mistake. Choose a mistake and run the two processes to see what it causes.</p>
     </div>
     <div class="widget" id="mu-w">
-      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">One wrong line</span><button class="w-reset" type="button" id="mu-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Try it</span><span class="w-title">One mistake in P2</span><button class="w-reset" type="button" id="mu-reset">Reset</button></div>
       <div class="controls">
         <span class="seg" aria-label="Mistake" id="mu-k"></span>
         <button type="button" class="btn" id="mu-r1">Random step</button>
@@ -341,11 +341,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">A producer does <code>P(mutex); P(space_avail);</code> instead of the reverse. What happens when the buffer is full?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="The mutex is still held, so nothing else can touch the buffer.">Items get overwritten.</button>
+          <button type="button" class="q-opt" data-why="The producer still holds mutex, so no other process can write to the buffer.">Items get overwritten.</button>
           <button type="button" class="q-opt" data-ok>Deadlock. The producer sleeps on space_avail while holding mutex, and the consumer blocks on mutex, so no process can free a slot.</button>
-          <button type="button" class="q-opt" data-why="The order matters, because sleeping while holding a lock blocks everyone else.">Nothing, because the order of P's does not matter.</button>
+          <button type="button" class="q-opt" data-why="The order matters. If a process sleeps while it holds a lock, every other process that needs the lock has to wait.">Nothing, because the order of P's does not matter.</button>
         </div>
-        <div class="q-fb ok">Right. Never sleep on a counting semaphore while holding the mutex. Check it with "P's swapped" in §1.2.</div>
+        <div class="q-fb ok">Right. Never sleep on a counting semaphore while holding the mutex. You can check this with "P's swapped" in §1.2.</div>
         <div class="q-fb no">Not quite. Try "P's swapped" in §1.2.</div>
       </div>
     </div>
@@ -357,11 +357,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <div class="quiz-body">
         <div class="q-text">A process on a mutex semaphore (value 1) calls <code>V(S)</code> <em>before</em> its critical section and <code>P(S)</code> after. What breaks?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="V never blocks, so the reversed process enters freely.">It deadlocks immediately.</button>
+          <button type="button" class="q-opt" data-why="V never blocks, so this process enters its critical section immediately.">It deadlocks immediately.</button>
           <button type="button" class="q-opt" data-ok>Mutual exclusion breaks. V raises S to 2, so two processes can be in the critical section at once.</button>
-          <button type="button" class="q-opt" data-why="The value changes by +1 and −1 in the wrong order. That is exactly the problem.">Nothing, since +1 and −1 cancel.</button>
+          <button type="button" class="q-opt" data-why="The two changes cancel in the end, but between them S is too large, and another process can enter.">Nothing, since +1 and −1 cancel.</button>
         </div>
-        <div class="q-fb ok">Right. Semaphores check nothing, so the value just goes up.</div>
+        <div class="q-fb ok">Right. A semaphore does not check whether the caller of V has called P before, so the value goes up.</div>
         <div class="q-fb no">Not quite. Pick "V then P" in §2.3.</div>
       </div>
     </div>
@@ -378,13 +378,13 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Pthread synchronization</h2>
-    <p class="ch-lede">The same tools as real C APIs.</p>
+    <p class="ch-lede">In a C program, you can use mutexes and semaphores through the POSIX functions in this chapter.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>POSIX mutex locks</h3>
     <div class="code" style="max-width:560px"><span class="ln"><span class="kw">#include</span> &lt;pthread.h&gt;</span><span class="ln">pthread_mutex_t m;                <span class="c">// declare a mutex object</span></span><span class="ln">pthread_mutex_init(&amp;m, NULL);     <span class="c">// initialize (default attributes)</span></span><span class="ln"> </span><span class="ln"><span class="c">// each thread</span></span><span class="ln">pthread_mutex_lock(&amp;m);</span><span class="ln cs">    <span class="c">// critical section</span></span><span class="ln">pthread_mutex_unlock(&amp;m);</span><span class="ln"> </span><span class="ln">pthread_mutex_destroy(&amp;m);        <span class="c">// when no thread needs it any more</span></span></div>
-    <p class="prose"><code>pthread_mutex_lock</code> sleeps if the mutex is held. <code>pthread_mutex_trylock</code> returns <code>EBUSY</code> instead (Lecture 08, §4.4).</p>
+    <p class="prose">If another thread holds the mutex, <code>pthread_mutex_lock</code> sleeps until it gets the mutex. <code>pthread_mutex_trylock</code> does not sleep, and returns <code>EBUSY</code> (Lecture 08, §4.4).</p>
   </div>
 
   <div class="sec" id="s3-2">
@@ -394,19 +394,19 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
         <thead><tr><th>call</th><th>meaning</th></tr></thead>
         <tbody>
           <tr><td>#include &lt;semaphore.h&gt;</td><td></td></tr>
-          <tr><td>sem_init(sem_t *sem, int pshared, unsigned value)</td><td>Initialize an unnamed semaphore to <code>value</code>. With <code>pshared = 0</code>, it is shared among the threads of one process. With a nonzero value, it is shared among processes. In this case, <code>sem</code> must live in shared memory (Lecture 04).</td></tr>
+          <tr><td>sem_init(sem_t *sem, int pshared, unsigned value)</td><td>Initialize an unnamed semaphore to <code>value</code>. With <code>pshared = 0</code>, it is shared among the threads of one process. With a nonzero value, it is shared among processes, and <code>sem</code> must be in shared memory (Lecture 04).</td></tr>
           <tr><td>sem_wait(sem_t *sem)</td><td>P(), or wait(). <code>sem_trywait</code> is the non-blocking form (<code>EAGAIN</code>).</td></tr>
           <tr><td>sem_post(sem_t *sem)</td><td>V(), or signal().</td></tr>
-          <tr><td>sem_getvalue(sem_t *sem, int *sval)</td><td>Read the current value into <code>*sval</code>. If processes are waiting, Linux reports 0 rather than a negative number.</td></tr>
+          <tr><td>sem_getvalue(sem_t *sem, int *sval)</td><td>Read the current value into <code>*sval</code>. If processes are waiting, Linux reports 0 and not a negative number.</td></tr>
           <tr><td>sem_destroy(sem_t *sem)</td><td>Release an unnamed semaphore that is no longer in use.</td></tr>
-          <tr><td>sem_open / sem_close / sem_unlink</td><td>The named-semaphore family. These calls open a semaphore by name ("/mysem") so that unrelated processes can share it, close it, and remove the name.</td></tr>
+          <tr><td>sem_open / sem_close / sem_unlink</td><td>These calls are for named semaphores. They open a semaphore by name ("/mysem"), close it, and remove the name. Unrelated processes can share a semaphore if they know its name.</td></tr>
         </tbody>
       </table>
     </div>
     <div class="code" style="max-width:560px;margin-top:12px"><span class="ln">sem_t items;</span><span class="ln">sem_init(&amp;items, 0, 0);    <span class="c">// threads only, starts at 0</span></span><span class="ln">sem_post(&amp;items);          <span class="c">// producer: one more item</span></span><span class="ln">sem_wait(&amp;items);          <span class="c">// consumer: sleep until there is one</span></span><span class="ln">sem_destroy(&amp;items);</span></div>
     <div class="note note-lab">
       <span class="note-tag">In the lab</span>
-      <p>Basecamp 3, Part 2 builds a thread-safe bounded buffer from a mutex and <em>condition variables</em>, which are the tool of Lecture 10, rather than from semaphores. Compare the two designs when you reach that part.</p>
+      <p>In Basecamp 3, Part 2, you build a thread-safe bounded buffer. It does not use semaphores. It uses a mutex and <em>condition variables</em>, which we discuss in Lecture 10. Compare the two designs when you reach that part.</p>
     </div>
   </div>
 
@@ -418,9 +418,9 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
         <div class="q-opts">
           <button type="button" class="q-opt" data-why="With pshared = 0, the semaphore is only for the threads of one process. After fork, each process has its own copy.">sem_init(&amp;s, 0, 1) before fork is enough.</button>
           <button type="button" class="q-opt" data-ok>A nonzero pshared, and a sem_t placed in memory that both processes can see, such as a shared mmap region.</button>
-          <button type="button" class="q-opt" data-why="An ordinary global is copied by fork (copy-on-write), not shared.">A global sem_t variable.</button>
+          <button type="button" class="q-opt" data-why="After fork, each process has its own copy of a global variable (copy-on-write), so the two processes do not share it.">A global sem_t variable.</button>
         </div>
-        <div class="q-fb ok">Right. Alternatively, use a named semaphore with sem_open.</div>
+        <div class="q-fb ok">Right. They can also use a named semaphore with sem_open.</div>
         <div class="q-fb no">Not quite.</div>
       </div>
     </div>
@@ -443,12 +443,12 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>A semaphore is an integer plus a queue. P decrements the value and sleeps if it goes negative. V increments it and wakes a sleeping process if there is one. Both operations are atomic.</li>
-        <li>The value counts. Therefore, early wakeups are not lost, and −value is the number of waiting processes.</li>
+        <li>A semaphore is an integer plus a queue. P decrements the value, and the process sleeps if the value becomes negative. V increments the value and wakes a sleeping process if there is one. Both operations are atomic.</li>
+        <li>The value records every V, so a wakeup that comes early is not lost. If the value is negative, −value is the number of waiting processes.</li>
         <li>A binary semaphore (initialized to 1) acts as a lock without busy waiting. Counting semaphores count resources.</li>
         <li>The bounded buffer uses <code>space_avail = MAX</code>, <code>item_avail = 0</code>, and <code>mutex = 1</code>. It works for any number of producers and consumers.</li>
-        <li>Semaphores are unstructured. As a result, lock order can cause deadlock, wake order can cause starvation, and a single misplaced P or V can cause ME violations or hangs.</li>
-        <li>POSIX offers <code>pthread_mutex_*</code>, <code>sem_init/wait/post/getvalue/destroy</code>, and <code>sem_open/close/unlink</code> for named semaphores.</li>
+        <li>Nothing checks how a program uses P and V. Locking in different orders can cause deadlock, and waking the newest process first can cause starvation. One P or V in the wrong place can violate mutual exclusion or make processes wait forever.</li>
+        <li>POSIX provides <code>pthread_mutex_*</code>, <code>sem_init/wait/post/getvalue/destroy</code>, and <code>sem_open/close/unlink</code> for named semaphores.</li>
       </ul>
     </div>
   </div>
@@ -459,11 +459,11 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       <tbody>
         <tr><td>semaphore</td><td>An integer value plus a queue, used only through atomic P and V.</td></tr>
         <tr><td>P / wait / sem_wait</td><td>Decrement, and sleep if the value is negative.</td></tr>
-        <tr><td>V / signal / sem_post</td><td>Increment, and wake a waiter if the value is ≤ 0.</td></tr>
-        <tr><td>binary / counting semaphore</td><td>Value 0 or 1, used as a lock / any value, used as a counter.</td></tr>
+        <tr><td>V / signal / sem_post</td><td>Increment, and wake a waiting process if the value is ≤ 0.</td></tr>
+        <tr><td>binary / counting semaphore</td><td>Value at most 1, used as a lock / value can be larger than 1, used as a counter.</td></tr>
         <tr><td>space_avail, item_avail</td><td>Counters of empty and full slots in the bounded buffer.</td></tr>
-        <tr><td>deadlock</td><td>Each process waits for an event only another waiting process can cause.</td></tr>
-        <tr><td>starvation</td><td>A process waits indefinitely while others proceed.</td></tr>
+        <tr><td>deadlock</td><td>Each process waits for an event that only another waiting process can cause.</td></tr>
+        <tr><td>starvation</td><td>A process waits forever while other processes continue to run.</td></tr>
         <tr><td>pshared</td><td>A sem_init flag that is 0 for threads of one process and nonzero for processes.</td></tr>
       </tbody>
     </table>
@@ -526,7 +526,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       P(0); P(2); P(1);            // P1 inside; P3 queues first, then P2
       let holder = st[0] === 'in' ? 0 : -1, p3 = false;
       for (let r = 0; r < 6; r++) { const h = st.findIndex((s) => s === 'in'); if (h === 2) { p3 = true; break; } V(h); if (st[2] === 'in') { p3 = true; break; } P(h); }
-      render(p3 ? `<b>P3 got in.</b> With FIFO, the process that queued first is woken first. ` : `<b class="bad">P3 starves.</b> After 6 rounds, P1 and P2 are still passing S back and forth, because LIFO always wakes the newest waiter. `);
+      render(p3 ? `<b>P3 got in.</b> With FIFO, V wakes the process that came first. ` : `<b class="bad">P3 starves.</b> After 6 rounds, only P1 and P2 have used S, because LIFO always wakes the process that came last. `);
     });
     $('#sp-reset').addEventListener('click', () => { $('#sp-init').value = '1'; order = 'fifo'; init(); render(); });
     init(); render();
@@ -588,8 +588,8 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       const S = E.shared;
       $('#bb-ring').innerHTML = S.buf.map((v, k) => `<div class="slot${v ? ' full' : ''}${k === S.bad ? ' err' : ''}">${k === S.in ? '<span class="ptr">in</span>' : ''}${v || ''}${k === S.out ? '<span class="ptr o">out</span>' : ''}</div>`).join('');
       const inCS = E.actors.filter((a) => a.prog[a.pc].cs && !a.blk).length;
-      let msg = E.err || (E.dead ? `<b class="bad">Deadlock.</b> Every process is asleep, namely ${E.actors.map((a) => a.name + ' on ' + a.prog[(a.pc + a.prog.length - 1) % a.prog.length].s).join(', ')}.${variant === 'swap' ? ' A producer went to sleep on space_avail while holding mutex, so no consumer can get into the buffer to free a slot.' : ''}` : '');
-      if (!msg) msg = `${E.steps} steps. Consumed so far, <span class="mono">${S.done.join(' ') || '—'}</span>.${inCS > 1 ? ' <b class="bad">Two processes are inside the buffer code at once.</b>' : ''} ${variant === 'ok' ? 'Try Random ×50 a few times. You get no overwrite, no empty read, and no deadlock.' : variant === 'nomutex' ? 'With two producers, keep stepping. Two of them can write the same slot.' : 'Random runs rarely fill the buffer. Step only Producer a until it is asleep on a full buffer, then step Consumer 1.'}`;
+      let msg = E.err || (E.dead ? `<b class="bad">Deadlock.</b> Every process is asleep, with ${E.actors.map((a) => a.name + ' on ' + a.prog[(a.pc + a.prog.length - 1) % a.prog.length].s).join(', ')}.${variant === 'swap' ? ' A producer went to sleep on space_avail while holding mutex, so no consumer can get into the buffer to free a slot.' : ''}` : '');
+      if (!msg) msg = `${E.steps} steps. The items consumed so far are <span class="mono">${S.done.join(' ') || '—'}</span>.${inCS > 1 ? ' <b class="bad">Two processes are inside the buffer code at once.</b>' : ''} ${variant === 'ok' ? 'Click Random ×50 a few times. No item is overwritten, no empty slot is read, and there is no deadlock.' : variant === 'nomutex' ? 'Keep stepping with two producers. Both of them can write to the same slot.' : 'With random steps, the buffer is rarely full. Step only Producer a until the buffer is full and it sleeps, and then step Consumer 1.'}`;
       $('#bb-out').innerHTML = msg;
       $('#bb-r1').disabled = $('#bb-r50').disabled = !!E.err || E.dead;
     }
@@ -611,7 +611,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
     }
     function render() {
       renderEngine(E, $('#dl-act'), $('#dl-sem'), render);
-      $('#dl-out').innerHTML = E.dead ? `<b class="bad">Deadlock after ${E.steps} steps.</b> P1 holds S and sleeps on Q, and P2 holds Q and sleeps on S. Neither will ever reach its V.` : `${E.steps} steps, no deadlock yet. ${$('#dl-fix').checked ? 'With one global order (S before Q), no cycle of waiting can form, so Random ×50 never deadlocks.' : 'Try stepping P1 once, then P2 once.'}`;
+      $('#dl-out').innerHTML = E.dead ? `<b class="bad">Deadlock after ${E.steps} steps.</b> P1 holds S and sleeps on Q, and P2 holds Q and sleeps on S. Neither process can reach its V.` : `${E.steps} steps, no deadlock yet. ${$('#dl-fix').checked ? 'Both processes now take S before Q, so the process that holds Q never waits for S. Therefore, Random ×50 never causes a deadlock.' : 'Try stepping P1 once, then P2 once.'}`;
       $('#dl-r1').disabled = $('#dl-r50').disabled = E.dead;
     }
     $('#dl-fix').addEventListener('change', () => { build(); render(); });
@@ -637,7 +637,7 @@ table.api td:first-child { font-family: var(--f-mono); font-size: 12.5px; white-
       E = Engine({ sems: { S: 1 }, actors: [{ name: 'P1 (correct)', prog: ok }, { name: 'P2 (buggy)', prog: BAD[kind] }],
         check: (E2) => (E2.actors.every((a) => a.prog[a.pc].k === 'cs' && !a.blk) ? '<b class="bad">Mutual exclusion violated.</b> Both processes are in the critical section.' : null) });
     }
-    const NOTE = { pp: 'P2 calls P twice, so it blocks on its own lock and never releases it.', noP: 'P2 enters without calling P, and its V also pushes S above 1.', noV: 'P2 leaves without releasing. S stays 0, and the next P blocks forever.', rev: 'The V comes first and raises S to 2, so both processes can pass.' };
+    const NOTE = { pp: 'P2 calls P twice, so it blocks on its own lock and never releases it.', noP: 'P2 enters without calling P, and its V also pushes S above 1.', noV: 'P2 leaves without calling V. S stays 0, and the next P blocks forever.', rev: 'The V comes first and raises S to 2, so both processes can pass.' };
     function render() {
       $$('#mu-k [data-k]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === kind)));
       renderEngine(E, $('#mu-act'), $('#mu-sem'), render);

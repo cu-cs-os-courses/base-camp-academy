@@ -90,7 +90,7 @@
   <div class="hero-inner">
     <div class="eyebrow">CSCI 3753 · Lecture 02 · Interactive notes</div>
     <h1>How a program<br><span class="accent">asks</span> the kernel</h1>
-    <p class="lede">In Lecture 01, we saw that the kernel protects itself with a mode bit. As such, user programs cannot simply call into it. In this lecture, we discuss the three ways into the kernel, namely the boot chain that puts the kernel in charge in the first place, the system calls through which every program asks for a service, and the loadable kernel modules that add new code to a running kernel.</p>
+    <p class="lede">In Lecture 01, we saw that the kernel protects itself with a mode bit, so a user program cannot call a kernel function directly. In this lecture, you will learn how a program asks the kernel for a service with a system call. Before that, we look at booting, which loads the kernel and starts it. At the end, we look at loadable kernel modules, which add new code to a running kernel.</p>
     <div class="promise">
       <span>Before you start, review</span><span class="mono">dual mode, traps, the interrupt vector</span><span>from Lecture 01.</span>
     </div>
@@ -127,7 +127,7 @@
     <div class="sec present-only title-slide" id="title">
       <div class="eyebrow">CSCI 3753 Operating Systems · Lecture 02</div>
       <h1>Operating System Services</h1>
-      <p class="lede">The boot loader that starts them, the system calls that reach them, and the kernel modules that extend them.</p>
+      <p class="lede">How the OS starts, how programs use its services through system calls, and how kernel modules add new services.</p>
       <div class="meta">Instructor Yueqi Chen · Textbook Silberschatz, Ch. 2</div>
     </div>
 
@@ -136,26 +136,26 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 0</div>
     <h2>Operating-system services</h2>
-    <p class="ch-lede">An OS provides an environment for executing programs. It also provides services to programs and users.</p>
+    <p class="ch-lede">An OS provides an environment in which programs run, and it provides services to these programs and to the users. This chapter lists the services.</p>
   </div>
 
   <div class="sec" id="s0-1">
     <h3><span class="sec-no">0.1</span>Services that help the user</h3>
     <div class="opts3" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div><span class="tag">User interface</span>Almost every OS has one, such as a command line (CLI), graphical (GUI), touch screen, or batch interface.</div>
+      <div><span class="tag">User interface</span>Almost every OS has a user interface, such as a command line (CLI), graphical (GUI), touch screen, or batch interface.</div>
       <div><span class="tag">Program execution</span>The OS loads a program into memory, runs it, and ends it, either normally or abnormally (with an error).</div>
-      <div><span class="tag">I/O operations</span>A running program may need I/O to a file or a device. However, it cannot drive devices itself.</div>
+      <div><span class="tag">I/O operations</span>A running program may need I/O to a file or a device. It cannot control the device itself, so the OS does the I/O for it.</div>
       <div data-step="1"><span class="tag">File-system manipulation</span>Programs read and write files and directories, create and delete them, search them, list their information, and manage their permissions.</div>
       <div data-step="1"><span class="tag">Communications</span>Processes exchange information on one computer or across a network, through shared memory or message passing.</div>
-      <div data-step="1"><span class="tag">Error detection</span>Errors occur in the CPU and memory, in devices, and in user programs. The OS takes the right action for each error and offers debugging facilities.</div>
+      <div data-step="1"><span class="tag">Error detection</span>Errors occur in the CPU and memory, in devices, and in user programs. The OS takes the right action for each error, and it provides tools for debugging.</div>
     </div>
   </div>
 
   <div class="sec" id="s0-2">
     <h3><span class="sec-no">0.2</span>Services that keep the system efficient</h3>
     <div class="opts3">
-      <div><span class="tag">Resource allocation</span>When many users or jobs run at once, the OS shares out CPU cycles, main memory, file storage, and devices.</div>
-      <div data-step="1"><span class="tag">Logging</span>The OS keeps track of which users use how much of which resources.</div>
+      <div><span class="tag">Resource allocation</span>When many users or jobs run at the same time, the OS divides the CPU cycles, main memory, file storage, and devices among them.</div>
+      <div data-step="1"><span class="tag">Logging</span>The OS records which users use which resources, and how much they use.</div>
       <div data-step="2"><span class="tag">Protection and security</span>The OS controls all access to system resources, keeps concurrent processes from interfering with each other, and authenticates users to defend against outsiders.</div>
     </div>
   </div>
@@ -172,7 +172,7 @@
           <rect x="20" y="284" width="720" height="36" class="fbox"/><text x="380" y="307" text-anchor="middle">hardware</text>
         </svg>
       </div>
-      <figcaption><span class="fno">Fig. 0.1</span>Programs reach every service through the system-call layer. The grey row of user interfaces is the <b>shell</b>. Everything from the system calls down is the <span class="os">kernel</span> (after Silberschatz Fig. 2.1).</figcaption>
+      <figcaption><span class="fno">Fig. 0.1</span>Programs use every service through the system calls. The grey row of user interfaces is the <b>shell</b>. The system calls and the services below them are the <span class="os">kernel</span> (after Silberschatz Fig. 2.1).</figcaption>
     </figure>
   </div>
 
@@ -187,7 +187,7 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 1</div>
     <h2>Booting, or starting the services</h2>
-    <p class="ch-lede">Before any service exists, something has to load the kernel into memory and jump to it.</p>
+    <p class="ch-lede">The kernel provides the services, so it has to be running first. This chapter explains how the kernel is loaded into memory and started when you turn on the computer.</p>
   </div>
 
   <div class="sec" id="s1-1">
@@ -196,8 +196,8 @@
       <ul>
         <li><strong>Booting</strong> ("bootstrapping") is the process of loading and starting the operating system.</li>
         <li data-step="1">A <strong>bootstrap program</strong> (bootstrap loader) locates the kernel, loads it into memory, and starts it.</li>
-        <li data-step="2">It is usually a <strong>two-step</strong> process. First, a simple bootstrap loader runs and fetches a more complex one. Second, the complex loader loads the kernel from disk and jumps to it.</li>
-        <li data-step="3">The first loader must be inside the machine, not on an external device. It lives in <strong>ROM</strong> or flash firmware.</li>
+        <li data-step="2">Booting usually has <strong>two steps</strong>. First, a simple bootstrap loader runs and loads a more complex one. Second, the complex loader loads the kernel from disk and jumps to it.</li>
+        <li data-step="3">The first loader must be inside the machine, because nothing is running yet that could load it from an external device. It is stored in <strong>ROM</strong> or flash firmware.</li>
       </ul>
     </div>
   </div>
@@ -205,7 +205,7 @@
   <div class="sec" id="s1-2">
     <h3><span class="sec-no">1.2</span>The boot chain</h3>
     <div class="widget" id="bt-w">
-      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">From power button to login prompt</span><button class="w-reset" type="button" id="bt-reset">Reset</button></div>
+      <div class="widget-head"><span class="chip">Step through</span><span class="w-title">From power on to a running OS</span><button class="w-reset" type="button" id="bt-reset">Reset</button></div>
       <div class="controls">
         <button type="button" class="btn" id="bt-prev">‹ Back</button>
         <button type="button" class="btn primary" id="bt-next">Next ›</button>
@@ -219,7 +219,7 @@
     </div>
     <div class="note note-honest read-only">
       <span class="note-tag">BIOS or UEFI</span>
-      <p>In the classic picture, BIOS firmware reads the first sector of the disk (the MBR), whose 446 bytes of code load the second stage. In contrast, modern PCs use <strong>UEFI</strong> firmware, which reads a small FAT partition and runs the boot loader directly from a file. In both cases, GRUB is the second stage. LILO is now rarely used.</p>
+      <p>On older PCs, the BIOS firmware reads the first sector of the disk, which is called the master boot record (MBR). It has 446 bytes of code, and this code loads the second stage. Modern PCs use <strong>UEFI</strong> firmware, which reads a small FAT partition and runs the boot loader directly from a file. In both cases, GRUB is the second stage. LILO is another boot loader, which is now rarely used.</p>
     </div>
   </div>
 
@@ -234,7 +234,7 @@
   <div class="ch-head">
     <div class="ch-no">Chapter 2</div>
     <h2>System calls, or accessing the services</h2>
-    <p class="ch-lede">The programming interface to the kernel, which is the only way from user mode into kernel mode.</p>
+    <p class="ch-lede">System calls are the programming interface to the kernel, and they are the only way for a program to ask the kernel for a service.</p>
   </div>
 
   <div class="sec" id="s2-1">
@@ -242,8 +242,8 @@
     <div class="prose">
       <ul>
         <li>A <strong>system call</strong> is the programming interface to a service provided by the OS. The kernel side is typically written in C or C++.</li>
-        <li data-step="1">Programs mostly reach system calls through a high-level <strong>application programming interface (API)</strong> rather than directly.</li>
-        <li data-step="2">The three most common APIs are the <strong>Win32 API</strong> for Windows, the <strong>POSIX API</strong> for POSIX systems (virtually every UNIX, Linux, macOS), and the <strong>Java API</strong> for the JVM.</li>
+        <li data-step="1">Most programs do not make system calls directly. They call the functions of a high-level <strong>application programming interface (API)</strong>, and these functions make the system calls.</li>
+        <li data-step="2">The three most common APIs are the <strong>Win32 API</strong> for Windows, the <strong>POSIX API</strong> for POSIX systems (almost every UNIX, Linux, and macOS), and the <strong>Java API</strong> for the Java virtual machine (JVM).</li>
       </ul>
     </div>
   </div>
@@ -251,7 +251,7 @@
   <div class="sec" id="s2-2">
     <h3><span class="sec-no">2.2</span>How many system calls does <code>cp</code> make?</h3>
     <div class="prose">
-      <p>Copying one file to another sounds like one operation. However, it is a sequence of system calls, as the widget below shows.</p>
+      <p>For you, copying one file to another is one operation, but the program has to make many system calls to do it. The widget below shows them one by one.</p>
     </div>
     <div class="widget" id="cp-w">
       <div class="widget-head"><span class="chip">Step through</span><span class="w-title"><code>cp in.txt out.txt</code>, call by call</span><button class="w-reset" type="button" id="cp-reset">Reset</button></div>
@@ -268,7 +268,7 @@
       </div>
       <div class="readout" id="cp-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only">This is a simplified trace in the style of <code>strace</code>, with a 4096-byte buffer. To see the real trace, run <code>strace cp in.txt out.txt</code> in the course VM. The real trace has many more calls, and most of them come from loading the C library.</p>
+    <p class="small muted prose read-only">This is a simplified trace in the style of <code>strace</code>, with a 4096-byte buffer. To see the real trace, run <code>strace cp in.txt out.txt</code> in the course VM. The real trace has many more calls, and most of them are made when the C library is loaded.</p>
   </div>
 
   <div class="sec" id="s2-3">
@@ -296,9 +296,9 @@ ssize_t read(int fd, void *buf, size_t count);</div>
     <div class="two-up">
       <div class="prose">
         <ul>
-          <li>Each system call has a <strong>number</strong>. The system-call interface keeps a table indexed by these numbers.</li>
-          <li data-step="1">The interface invokes the intended call in the kernel and returns the status of the call and any return values.</li>
-          <li data-step="2">The caller does not need to know how the call is implemented. It only obeys the API and understands what the OS will do. The <strong>run-time support library</strong> (libc, for C) hides the details.</li>
+          <li>Each system call has a <strong>number</strong>. The system-call interface keeps a table, and the number is the index into this table.</li>
+          <li data-step="1">The interface uses the number to call the right function in the kernel. When the function finishes, the interface returns the status of the call and any return values.</li>
+          <li data-step="2">The caller does not need to know how the call is implemented, because the <strong>run-time support library</strong> (libc, for C) hides the details. The caller only needs to follow the API and understand what the OS will do.</li>
         </ul>
       </div>
       <figure class="fig">
@@ -321,7 +321,7 @@ ssize_t read(int fd, void *buf, size_t count);</div>
             <g data-step="2"><path d="M320 240 V200 H270 V126" class="wire f" marker-end="url(#ah-f)"/><text x="276" y="190" class="lbl t-f" style="font-size:11px">return fd</text></g>
           </svg>
         </div>
-        <figcaption><span class="fno">Fig. 2.1</span>The system-call number indexes the trap table. Control then returns to the instruction after the trap.</figcaption>
+        <figcaption><span class="fno">Fig. 2.1</span>The system-call number is the index into the trap table. After the call, the program continues at the instruction after the trap.</figcaption>
       </figure>
     </div>
   </div>
@@ -332,12 +332,12 @@ ssize_t read(int fd, void *buf, size_t count);</div>
       <div class="quiz-body">
         <div class="q-text">Your C program calls <code>printf("hi\n")</code>. Which statement is most accurate?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="printf is not a system call. It is a C-library function running in user mode.">printf is itself a system call that traps into the kernel.</button>
+          <button type="button" class="q-opt" data-why="printf is a function in the C library, and it runs in user mode. It is not a system call.">printf is itself a system call that traps into the kernel.</button>
           <button type="button" class="q-opt" data-ok>printf is a library (API) function in user mode. It formats the text into a buffer and eventually calls the write() system call to output it.</button>
-          <button type="button" class="q-opt" data-why="User code cannot drive the terminal hardware directly. This is why the write() system call exists.">printf writes directly to the terminal hardware.</button>
+          <button type="button" class="q-opt" data-why="User code cannot control the terminal hardware directly. It has to ask the kernel with the write() system call.">printf writes directly to the terminal hardware.</button>
         </div>
-        <div class="q-fb ok">Right. The API hides the system call. In this case, <code>strace</code> would show one <code>write(1, "hi\n", 3)</code>.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. You call the API, and the library makes the system call for you. In this case, <code>strace</code> would show one <code>write(1, "hi\n", 3)</code>.</div>
+        <div class="q-fb no">Not quite. Think about which part of the work needs the kernel.</div>
       </div>
     </div>
   </div>
@@ -353,18 +353,18 @@ ssize_t read(int fd, void *buf, size_t count);</div>
   <div class="ch-head">
     <div class="ch-no">Chapter 3</div>
     <h2>Inside a system call</h2>
-    <p class="ch-lede">How the call's number and arguments reach the kernel, and how the kernel handles a pointer it cannot trust.</p>
+    <p class="ch-lede">This chapter explains how a program passes the system-call number and the arguments to the kernel, and how the kernel handles a pointer that it cannot trust.</p>
   </div>
 
   <div class="sec" id="s3-1">
     <h3><span class="sec-no">3.1</span>Passing parameters</h3>
     <div class="prose">
-      <p>A system call usually needs more than its number. Which parameters it needs, and how many, depend on the OS and the call. There are three general methods to pass them.</p>
+      <p>A system call usually needs parameters in addition to its number. For example, the call to read a file needs a file descriptor, a buffer, and a count. The type and the number of parameters depend on the OS and the call, and there are three general methods to pass them.</p>
     </div>
     <div class="opts3">
-      <div><span class="tag">1 · Registers</span>The parameters go in CPU registers. This method is fast. However, there may be more parameters than registers.</div>
-      <div data-step="1"><span class="tag">2 · Block + pointer</span>The parameters are stored in a block in memory, and the address of the block is passed in a register. Linux and Solaris use this method for calls with many or large arguments.</div>
-      <div data-step="2"><span class="tag">3 · Stack</span>The program pushes the parameters, and the OS pops them. Like the pointer method, this method limits neither the number nor the length of parameters.</div>
+      <div><span class="tag">1 · Registers</span>The program puts the parameters in CPU registers. This method is fast, but it does not work if there are more parameters than registers.</div>
+      <div data-step="1"><span class="tag">2 · Block + pointer</span>The program stores the parameters in a block in memory and passes the address of the block in a register. Linux and Solaris use this method for calls with many or large arguments.</div>
+      <div data-step="2"><span class="tag">3 · Stack</span>The program pushes the parameters, and the OS pops them. As with the block method, there is no limit on the number or the length of the parameters.</div>
     </div>
   </div>
 
@@ -374,7 +374,7 @@ ssize_t read(int fd, void *buf, size_t count);</div>
       <ul>
         <li>The trap instruction is <code>syscall</code> on x86-64 (<code>int 0x80</code> on 32-bit x86).</li>
         <li data-step="1">The system-call <strong>number</strong> goes in <code>rax</code>. Up to six arguments go in <code>rdi</code>, <code>rsi</code>, <code>rdx</code>, <code>r10</code>, <code>r8</code>, <code>r9</code>. The result comes back in <code>rax</code>.</li>
-        <li data-step="2">Complex arguments, such as a structure or a buffer, are passed as <strong>user-space pointers</strong>. Specifically, the data uses method 2, and the pointer uses method 1.</li>
+        <li data-step="2">Complex arguments, such as a structure or a buffer, are passed as <strong>user-space pointers</strong>. This combines two methods from §3.1, because the data is in a block in memory (method 2) and the pointer to it is in a register (method 1).</li>
       </ul>
     </div>
   </div>
@@ -399,9 +399,9 @@ ssize_t read(int fd, void *buf, size_t count);</div>
   </div>
 
   <div class="sec" id="s3-4">
-    <h3><span class="sec-no">3.4</span>When the pointer is bad</h3>
+    <h3><span class="sec-no">3.4</span>When the kernel gets an invalid pointer</h3>
     <div class="prose">
-      <p>Suppose that <code>buf</code> in <code>read(fd, buf, count)</code> points somewhere invalid, or into the kernel. The kernel must never trust a user pointer. Therefore, it uses the special functions below to access user memory.</p>
+      <p>In <code>read(fd, buf, count)</code>, the program chooses the value of <code>buf</code>. It can be an invalid address, or even an address inside the kernel. Therefore, the kernel must never trust a pointer from a user program, and it uses the special functions below to access user memory.</p>
     </div>
     <div class="table-wrap" data-step="1">
       <table class="glossary" style="max-width:none">
@@ -446,12 +446,12 @@ ssize_t read(int fd, void *buf, size_t count);</div>
       <div class="quiz-body">
         <div class="q-text">A program calls <code>read(fd, (void *)0xffff888000000000, 100)</code>, a kernel address. What should happen?</div>
         <div class="q-opts">
-          <button type="button" class="q-opt" data-why="If the kernel wrote there, any program could overwrite kernel memory just by choosing the pointer.">The kernel copies 100 bytes to that address, because the program asked for it.</button>
+          <button type="button" class="q-opt" data-why="If the kernel wrote to this address, any program could overwrite kernel memory by passing such a pointer.">The kernel copies 100 bytes to that address, because the program asked for it.</button>
           <button type="button" class="q-opt" data-ok>copy_to_user refuses the range, and read() returns −1 with errno = EFAULT.</button>
-          <button type="button" class="q-opt" data-why="A bad pointer from user space is an expected error. A correct kernel reports it without crashing.">The kernel crashes.</button>
+          <button type="button" class="q-opt" data-why="The kernel expects that a user program can pass a bad pointer. A correct kernel returns an error and does not crash.">The kernel crashes.</button>
         </div>
-        <div class="q-fb ok">Right. The check on user pointers keeps a system call from becoming a way into the kernel's memory.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. The kernel checks every user pointer, so a program cannot use a system call to access the kernel's memory.</div>
+        <div class="q-fb no">Not quite. Think about what the kernel does before it writes to an address that a user program chose.</div>
       </div>
     </div>
   </div>
@@ -467,30 +467,30 @@ ssize_t read(int fd, void *buf, size_t count);</div>
   <div class="ch-head">
     <div class="ch-no">Chapter 4</div>
     <h2>Loadable kernel modules, or extending the services</h2>
-    <p class="ch-lede">New kernel code, loaded into the running kernel, without rebuilding or rebooting.</p>
+    <p class="ch-lede">This chapter explains how to add new code to a running kernel without rebuilding the kernel or rebooting.</p>
   </div>
 
   <div class="sec" id="s4-1">
     <h3><span class="sec-no">4.1</span>What a module is</h3>
     <div class="prose">
       <ul>
-        <li>A <strong>loadable kernel module (LKM)</strong> is an object file with code that extends a running kernel. It can be loaded and unloaded on demand at run time, without rebuilding or recompiling the kernel.</li>
-        <li data-step="1">Windows has kernel-mode drivers, and Linux has LKMs. macOS had kernel extensions (kexts).</li>
-        <li data-step="2">Most device drivers are written as modules. The installed modules live under <code>/lib/modules/$(uname -r)</code>. The command <code>lsmod</code> lists the loaded ones.</li>
+        <li>A <strong>loadable kernel module (LKM)</strong> is an object file with code that extends a running kernel. You can load it when you need it and unload it later, without rebuilding or recompiling the kernel.</li>
+        <li data-step="1">Different systems have different names for this. Windows has kernel-mode drivers, and Linux has LKMs. macOS had kernel extensions (kexts).</li>
+        <li data-step="2">Most device drivers are written as modules. The installed modules are in <code>/lib/modules/$(uname -r)</code>. The command <code>lsmod</code> lists the modules that are loaded.</li>
       </ul>
     </div>
   </div>
 
   <div class="sec" id="s4-2">
-    <h3><span class="sec-no">4.2</span>Writing one</h3>
+    <h3><span class="sec-no">4.2</span>Writing a module</h3>
     <div class="two-up" style="align-items:start">
       <div class="prose">
         <ul>
-          <li>Modules are written in C. They are built against a <strong>Linux kernel source tree</strong> into a <code>.ko</code> (kernel object) file.</li>
+          <li>A module is written in C. To build it, you need a <strong>Linux kernel source tree</strong>, and the result is a <code>.ko</code> (kernel object) file.</li>
           <li data-step="1">The running kernel must be the <strong>same version</strong> as the kernel the module was built for.</li>
           <li data-step="1">A module declares <code>MODULE_AUTHOR</code> and <code>MODULE_LICENSE</code>.</li>
-          <li data-step="2">The <strong>init</strong> function runs when the module loads. It initializes everything, typically by registering a handler with the kernel. It returns 0 on success and a negative value on failure.</li>
-          <li data-step="2">The <strong>exit</strong> function runs when the module unloads. It frees everything.</li>
+          <li data-step="2">The <strong>init</strong> function runs when the module loads. It initializes everything that the module needs, and it typically registers a handler with the kernel. It returns 0 on success and a negative value on failure.</li>
+          <li data-step="2">The <strong>exit</strong> function runs when the module unloads. It frees everything that the module used.</li>
         </ul>
       </div>
       <div class="code" aria-label="hello.c"><span class="kw">#include</span> &lt;linux/kernel.h&gt;
@@ -523,7 +523,7 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       <div class="widget-body"><div class="shell" id="km-sh" aria-live="polite"></div></div>
       <div class="readout" id="km-out" style="font-family:var(--f-body);font-size:14.5px"></div>
     </div>
-    <p class="small muted prose read-only"><code>printk</code> writes to the kernel log, not to your terminal. You read the log with <code>dmesg</code> or <code>journalctl -k</code>. Note that <code>/var/log/system.log</code> in the slides is the macOS path.</p>
+    <p class="small muted prose read-only"><code>printk</code> writes to the kernel log, so you do not see its messages in your terminal. You can read the log with <code>dmesg</code> or <code>journalctl -k</code>. The path <code>/var/log/system.log</code> in the slides is for macOS.</p>
   </div>
 
   <div class="sec" id="q3">
@@ -533,11 +533,11 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
         <div class="q-text">You plug in a new USB device whose driver is not loaded. Why is it an advantage that the driver is a module?</div>
         <div class="q-opts">
           <button type="button" class="q-opt" data-ok>The kernel can load the driver's code into the running kernel on demand, without rebuilding the kernel or rebooting.</button>
-          <button type="button" class="q-opt" data-why="A module runs in kernel mode with full privileges. It is not isolated like a user process.">The driver runs in user mode, so a bug cannot crash the system.</button>
+          <button type="button" class="q-opt" data-why="A module runs in kernel mode with full privileges, so a bug in it can crash the system. Only user processes are isolated from the kernel.">The driver runs in user mode, so a bug cannot crash the system.</button>
           <button type="button" class="q-opt" data-why="A module must match the kernel version it was built for.">The same .ko file works with any kernel version.</button>
         </div>
-        <div class="q-fb ok">Right. Note that this also makes a buggy module as dangerous as any kernel code, because it runs with full privilege.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb ok">Right. However, a module with a bug is as dangerous as any other kernel code, because it runs with full privilege.</div>
+        <div class="q-fb no">Not quite. Think about when the code is added and in which mode it runs.</div>
       </div>
     </div>
   </div>
@@ -553,7 +553,7 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
           <button type="button" class="q-opt" data-why="rsp is the stack pointer. x86-64 Linux passes system-call arguments in registers, not on the stack.">rsp</button>
         </div>
         <div class="q-fb ok">Right. The values are rax = 1, rdi = 1 (fd), rsi = buf, and rdx = 3. The result comes back in rax. You can step through this call in §3.3.</div>
-        <div class="q-fb no">Not quite.</div>
+        <div class="q-fb no">Not quite. §3.2 lists what each register holds.</div>
       </div>
     </div>
   </div>
@@ -575,16 +575,16 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
     <h3><span class="sec-no">∎</span>What to take away</h3>
     <div class="prose">
       <ul>
-        <li>The OS offers services to users (UI, program execution, I/O, files, communication, error detection) and to itself (allocation, logging, protection).</li>
-        <li>Booting runs firmware, then a small loader, then a second-stage loader such as GRUB, which loads the kernel.</li>
-        <li>Programs reach services through APIs (POSIX, Win32, Java), which make system calls. A system call consists of a number and arguments, a trap into kernel mode, a table lookup, and a return.</li>
+        <li>The OS offers services to users (UI, program execution, I/O, files, communication, error detection) and services that keep the system itself efficient (allocation, logging, protection).</li>
+        <li>When the computer boots, the firmware runs first. It loads a small loader, which loads a second-stage loader such as GRUB, and GRUB loads the kernel.</li>
+        <li>Programs use services through APIs (POSIX, Win32, Java), which make system calls. In a system call, the program passes a number and arguments and traps into kernel mode. The kernel finds the function in a table, runs it, and returns.</li>
         <li>On Linux x86-64, the trap instruction is <code>syscall</code>, the number goes in <code>rax</code>, and the arguments go in registers. Complex data is passed by pointers, which the kernel checks with <code>copy_*_user</code>.</li>
         <li>Loadable kernel modules add code, such as drivers, to a running kernel. A module must match the version of the kernel, and it runs with full privilege.</li>
       </ul>
     </div>
     <div class="note note-lab" data-step="1">
       <span class="note-tag">In the lab</span>
-      <p>Basecamp 0 boots the course VM through this same chain, headless, under QEMU. In Basecamp 5, you write a module. It uses the same <code>module_init</code> / <code>module_exit</code> skeleton, plus a <code>file_operations</code> table that makes your code the target of <code>read()</code> and <code>write()</code> system calls.</p>
+      <p>In Basecamp 0, you boot the course VM in QEMU through this same chain, without a graphical display. In Basecamp 5, you write a module. It uses the same <code>module_init</code> / <code>module_exit</code> skeleton, and it also has a <code>file_operations</code> table, so that the kernel calls your code when a program makes a <code>read()</code> or <code>write()</code> system call on your device.</p>
     </div>
   </div>
 
@@ -597,7 +597,7 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
         <tr><td>system call</td><td>The programming interface to an OS service. It is a trap into kernel mode.</td></tr>
         <tr><td>API</td><td>The library interface programs use (POSIX, Win32, Java), which makes the system calls.</td></tr>
         <tr><td>system-call number, table</td><td>The index identifying a call / the kernel's array of handlers indexed by it.</td></tr>
-        <tr><td>run-time support library</td><td>libc and similar libraries, namely the code that turns API calls into system calls.</td></tr>
+        <tr><td>run-time support library</td><td>The code that turns API calls into system calls, such as libc.</td></tr>
         <tr><td>copy_to_user / copy_from_user</td><td>Kernel functions that move data across the user/kernel boundary safely.</td></tr>
         <tr><td>EFAULT</td><td>The error a system call returns for a bad user pointer.</td></tr>
         <tr><td>LKM, .ko</td><td>Loadable kernel module / its object file.</td></tr>
@@ -683,12 +683,12 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       ['kernel', 'load the kernel from that OS\'s partition and start it', 'vmlinuz'],
     ];
     const TXT = [
-      'Power on. The CPU starts executing code at a fixed address in ROM or flash on the motherboard. At this point, this code is the only code that exists.',
-      'The firmware runs diagnostics to check that the CPU and memory work before it trusts them.',
-      'The firmware looks for a device to boot from in a configured order, such as disk, flash, DVD, network…',
+      'You turn on the computer, and the CPU starts executing code at a fixed address in ROM or flash on the motherboard. No other code is in memory yet.',
+      'The firmware runs diagnostics to check that the CPU and memory work before it uses them to load anything.',
+      'The firmware looks for a device to boot from in a configured order, for example disk, flash, DVD, and then network.',
       'The firmware loads the primitive boot loader from that device and transfers control to it. On a BIOS machine, this loader is the 512-byte master boot record.',
-      'The primitive loader loads the second-stage loader, GRUB. GRUB can offer several OSes on different partitions, which is called dual booting. Pick one.',
-      'GRUB goes to the chosen OS\'s partition, loads its kernel into memory, and jumps to it. The kernel initializes itself and starts the first process (init / systemd), which starts the system daemons. At this point, the OS is running.',
+      'The primitive loader loads the second-stage loader, GRUB. If several OSes are installed on different partitions, which is called dual booting, GRUB lets you choose one. Click one in the menu.',
+      'GRUB goes to the chosen OS\'s partition, loads its kernel into memory, and jumps to it. The kernel initializes itself and starts the first process (init / systemd), and this process starts the system daemons. Now the OS is running.',
     ];
     const OS = ['Ubuntu 24.04 (Linux 6.6.87)', 'Ubuntu, recovery mode', 'Windows Boot Manager'];
     let i = 0, os = 0;
@@ -697,7 +697,7 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       $('#bt-chain').innerHTML = ST.map(([n, d, w], j) => `<div class="st ${j < i ? 'done' : j === i ? 'cur' : 'pend'}"><span class="k">${j + 1} · ${n}</span>${d}<span class="w">${w}</span></div>`).join('');
       $('#bt-grub').style.display = i >= 4 ? '' : 'none';
       $('#bt-grub').innerHTML = '<div style="text-align:center;opacity:.7">GNU GRUB</div>' + OS.map((o, j) => `<div><button type="button" data-os="${j}" class="${j === os ? 'sel' : ''}">${j === os ? '*' : '&nbsp;'} ${o}</button></div>`).join('') + (i === 5 ? `<div class="dim" style="margin-top:6px">Booting '${OS[os]}' …</div>` : '');
-      $('#bt-out').innerHTML = TXT[i] + (i === 5 && os === 2 ? ' (Here GRUB instead hands control to Windows\' own boot manager. This is called chain loading.)' : '');
+      $('#bt-out').innerHTML = TXT[i] + (i === 5 && os === 2 ? ' (For Windows, GRUB does not load the kernel itself. It starts the boot manager of Windows, which is called chain loading.)' : '');
       $('#bt-n').textContent = (i + 1) + '/' + ST.length;
       $('#bt-prev').disabled = i === 0; $('#bt-next').disabled = i === ST.length - 1;
     }
@@ -716,20 +716,20 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       const sz = +$('#cp-sz').value;
       L = [
         ['write(1, "Source: ", 8)', '= 8', 'Prompt for the input file name.', 'io'],
-        ['read(0, "in.txt\\n", 1024)', '= 7', 'Accept input from the keyboard.', 'io'],
+        ['read(0, "in.txt\\n", 1024)', '= 7', 'Read the file name that the user types on the keyboard.', 'io'],
         ['write(1, "Destination: ", 13)', '= 13', 'Prompt for the output file name.', 'io'],
-        ['read(0, "out.txt\\n", 1024)', '= 8', 'Accept input.', 'io'],
+        ['read(0, "out.txt\\n", 1024)', '= 8', 'Read the name of the output file.', 'io'],
       ];
       if (!sz) {
         L.push(['openat(AT_FDCWD, "in.txt", O_RDONLY)', '= −1 ENOENT', 'Open the input file. It does not exist, so the call fails with ENOENT.', 'err']);
         L.push(['write(2, "cp: in.txt: No such file…", 34)', '= 34', 'Report the error on standard error.', 'io']);
-        L.push(['exit_group(1)', '', 'Abort and terminate abnormally.', '']);
+        L.push(['exit_group(1)', '', 'Terminate abnormally, because the copy is not possible.', '']);
         return;
       }
       L.push(['openat(AT_FDCWD, "in.txt", O_RDONLY)', '= 3', 'Open the input file as file descriptor 3.', '']);
-      L.push(['openat(AT_FDCWD, "out.txt", O_WRONLY|O_CREAT|O_EXCL, 0644)', '= 4', 'Create the output file. O_EXCL means abort if the file already exists.', '']);
+      L.push(['openat(AT_FDCWD, "out.txt", O_WRONLY|O_CREAT|O_EXCL, 0644)', '= 4', 'Create the output file. Because of O_EXCL, the call fails if the file already exists.', '']);
       let left = sz;
-      while (left > 0) { const n = Math.min(4096, left); L.push([`read(3, buf, 4096)`, '= ' + n, 'Read from the input file…', 'rw']); L.push([`write(4, buf, ${n})`, '= ' + n, '…write to the output file.', 'rw']); left -= n; }
+      while (left > 0) { const n = Math.min(4096, left); L.push([`read(3, buf, 4096)`, '= ' + n, 'Read up to 4096 bytes from the input file into the buffer.', 'rw']); L.push([`write(4, buf, ${n})`, '= ' + n, 'Write the bytes in the buffer to the output file.', 'rw']); left -= n; }
       L.push(['read(3, buf, 4096)', '= 0', 'read returns 0 at end of file, so the loop ends.', 'rw']);
       L.push(['close(4)', '= 0', 'Close the output file.', '']);
       L.push(['close(3)', '= 0', 'Close the input file.', '']);
@@ -740,7 +740,7 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       $('#cp-t').innerHTML = L.map(([c, r, , k], j) => `<div class="ln${j === i ? ' cur' : ''}${j > i ? ' pend' : ''}${r.includes('−1') ? ' err' : ''}"><span class="n">${j + 1}</span><span>${c}</span><span class="rv">${r}</span></div>`).join('');
       const done = L.slice(0, i + 1);
       $('#cp-stats').innerHTML = `<div><div class="lab">system calls so far</div><div class="big">${done.length}</div></div><div><div class="lab">user → kernel crossings</div><div class="big">${done.length}</div><div class="sub">and as many returns</div></div><div><div class="lab">read/write in the copy loop</div><div class="big">${done.filter((x) => x[3] === 'rw').length}</div></div>`;
-      $('#cp-out').innerHTML = i < 0 ? 'Every line below is one trap into the kernel and one return. Step through it.' : L[i][2];
+      $('#cp-out').innerHTML = i < 0 ? 'Every line in the trace is one trap into the kernel and one return. Press Next to go through the calls.' : L[i][2];
       $('#cp-prev').disabled = i < 0; $('#cp-next').disabled = i >= L.length - 1; $('#cp-all').disabled = i >= L.length - 1;
     }
     const ctl = Academy.register('s2-2', { steps: 30, readStep: 0, show: (k) => { i = Math.min(k, L.length) - 1; render(); } });
@@ -779,10 +779,10 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
       $('#sc-flow').innerHTML = hops.map(([cls, k, d], j) => `${j ? '<span class="arr">→</span>' : ''}<div class="hop ${j <= s ? cls : ''}" style="${j > s ? 'opacity:.35' : ''}"><span class="k">${k}</span>${d}</div>`).join('');
       const T = [
         `The C library puts the number of <code>${x.n}</code> (<b>${x.nr}</b>) in <code>rax</code> and the arguments in <code>rdi</code>, <code>rsi</code>, <code>rdx</code>… in order.`,
-        'The <code>syscall</code> instruction switches to kernel mode and jumps to the single entry point the kernel registered at boot. As such, the program cannot choose where it enters the kernel.',
+        'The <code>syscall</code> instruction switches to kernel mode and jumps to the entry point that the kernel registered at boot. There is only one such entry point, so the program cannot choose where it enters the kernel.',
         `The entry code uses <code>rax</code> as an index into the system-call table. Entry ${x.nr} points to the handler.`,
         `The handler runs in kernel mode (${x.h}).`,
-        x.n === 'exit' ? 'exit never returns. The kernel tears down the process and schedules another one.' : `The result (${x.rets} = <b>${x.ret}</b>) goes back in <code>rax</code>, and <code>sysret</code> returns to user mode at the instruction after <code>syscall</code>. On error, the kernel returns a negative errno value. libc turns it into a return value of −1 and sets <code>errno</code>.`,
+        x.n === 'exit' ? 'exit never returns, because the kernel removes the process and schedules another one.' : `The result (${x.rets} = <b>${x.ret}</b>) goes back in <code>rax</code>, and <code>sysret</code> returns to user mode at the instruction after <code>syscall</code>. If there is an error, the kernel returns a negative errno value. libc then sets <code>errno</code> and returns −1 to the program.`,
       ];
       $('#sc-out').innerHTML = T[s];
       $('#sc-prev').disabled = s === 0; $('#sc-next').disabled = s === STEPS.length - 1;
@@ -817,9 +817,9 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
         [ok ? 'ok' : 'bad', 'return', ok ? 'rax = 100' : 'rax = −EFAULT → read() returns −1, errno = EFAULT'],
       ];
       $('#cu-flow').innerHTML = hops.map(([cls, k, d], j) => `${j ? '<span class="arr">→</span>' : ''}<div class="hop ${cls}" style="${cls === '' ? 'opacity:.35' : ''}"><span class="k">${k}</span>${d}</div>`).join('');
-      $('#cu-out').innerHTML = ok ? 'This is the normal case. The data lands in the program\'s buffer.'
-        : kern ? 'Without this check, a program could make the kernel overwrite its own memory just by passing a kernel address. <code>access_ok</code> stops the call before any copy.'
-        : 'The address is in the user range, but nothing is mapped there. <code>copy_to_user</code> is written so that the kernel catches the resulting page fault and turns it into an error return instead of crashing.';
+      $('#cu-out').innerHTML = ok ? 'This is the normal case. The kernel copies the data into the program\'s buffer.'
+        : kern ? 'Without this check, a program could pass a kernel address and make the kernel overwrite its own memory. <code>access_ok</code> stops the call before anything is copied.'
+        : 'The address is in the user range, but nothing is mapped there, so the copy causes a page fault. <code>copy_to_user</code> is written so that the kernel catches this fault and returns an error. The kernel does not crash.';
     }
     $('#cu-b').addEventListener('click', (e) => { const x = e.target.closest('[data-b]'); if (x) { b = +x.dataset.b; render(); } });
     $('#cu-reset').addEventListener('click', () => { b = 0; render(); });
@@ -847,19 +847,19 @@ module_exit(hello_exit);   <span class="c">/* older style: cleanup_module()     
     function run(k) {
       const c = CMDS[k][0]; out.push(P + c); let note = '';
       if (k === 0) { out.push('  CC [M]  hello.o', '  MODPOST Module.symvers', '  LD [M]  hello.ko'); note = NOTE[0]; }
-      else if (k === 1) { if (loaded) { out.push('<span class="er">insmod: ERROR: could not insert module hello.ko: File exists</span>'); note = 'A module with that name is already loaded.'; } else { loaded = true; log.push(stamp() + ' Hello world: I am a developer in CS3753 speaking from the Kernel'); note = 'insmod loads the object file into the kernel and calls its init function. Nothing appears in the terminal, because printk writes to the kernel log.'; } }
+      else if (k === 1) { if (loaded) { out.push('<span class="er">insmod: ERROR: could not insert module hello.ko: File exists</span>'); note = 'A module with that name is already loaded.'; } else { loaded = true; log.push(stamp() + ' Hello world: I am a developer in CS3753 speaking from the Kernel'); note = 'insmod loads the object file into the kernel and calls its init function. You do not see the message in the terminal, because printk writes to the kernel log.'; } }
       else if (k === 2) { out.push('Module                  Size  Used by'); if (loaded) out.push('hello                  12288  0'); out.push('char_driver            16384  0'); note = loaded ? 'hello is now part of the running kernel.' : 'hello is not loaded.'; }
-      else if (k === 3) { (log.length ? log.slice(-2) : ['(no messages from hello)']).forEach((l) => out.push(l)); note = 'dmesg prints the kernel\'s ring buffer, where printk wrote.'; }
+      else if (k === 3) { (log.length ? log.slice(-2) : ['(no messages from hello)']).forEach((l) => out.push(l)); note = 'dmesg prints the kernel log, which is a ring buffer in the kernel. printk wrote its messages there.'; }
       else if (k === 4) { if (!loaded) { out.push('<span class="er">rmmod: ERROR: Module hello is not currently loaded</span>'); note = ''; } else { loaded = false; log.push(stamp() + ' Goodbye from a developer in CS3753, I am exiting the Kernel'); note = 'rmmod calls the exit function and removes the code from the kernel. Run dmesg to see the goodbye message.'; } }
-      else if (k === 5) { out.push('<span class="er">insmod: ERROR: could not insert module hello.ko: Operation not permitted</span>'); note = 'Loading kernel code is privileged (CAP_SYS_MODULE, Lecture 22). Therefore, an ordinary user cannot load a module.'; }
+      else if (k === 5) { out.push('<span class="er">insmod: ERROR: could not insert module hello.ko: Operation not permitted</span>'); note = 'You need a privilege to load kernel code (CAP_SYS_MODULE, Lecture 22), so an ordinary user cannot load a module.'; }
       out = out.slice(-18);
       $('#km-sh').innerHTML = out.join('\n') + '\n' + P;
       $('#km-sh').scrollTop = 1e6;
       $('#km-out').innerHTML = note;
     }
     $('#km-cmds').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) run(+b.dataset.k); });
-    $('#km-reset').addEventListener('click', () => { loaded = false; log = []; out = []; $('#km-sh').innerHTML = P; $('#km-out').innerHTML = 'Try make, insmod, lsmod, dmesg, rmmod, dmesg. Then try insmod twice, or without sudo.'; });
-    $('#km-sh').innerHTML = P; $('#km-out').innerHTML = 'Try make, insmod, lsmod, dmesg, rmmod, dmesg. Then try insmod twice, or without sudo.';
+    $('#km-reset').addEventListener('click', () => { loaded = false; log = []; out = []; $('#km-sh').innerHTML = P; $('#km-out').innerHTML = 'Press the buttons in the order make, insmod, lsmod, dmesg, rmmod, dmesg. Then try insmod twice, or without sudo.'; });
+    $('#km-sh').innerHTML = P; $('#km-out').innerHTML = 'Press the buttons in the order make, insmod, lsmod, dmesg, rmmod, dmesg. Then try insmod twice, or without sudo.';
     $('#km-cmds').querySelectorAll('button').forEach((b, k) => { b.title = CMDS[k][0] + ' — ' + CMDS[k][1]; b.innerHTML = `<span class="mono">${CMDS[k][0]}</span>`; });
   })();
 })();

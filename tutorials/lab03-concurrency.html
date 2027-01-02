@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lab03 Tutorial · Basecamp 3</title>
-<meta name="description" content="Step-by-step tutorial for Basecamp 3, The Trouble with Threads, covering a race made visible in race.c, threads in /proc, designing and writing a bounded buffer with a mutex and two condition variables, testing it scenario by scenario with the instructor harness, reading make check, the report, and submitting.">
+<meta name="description" content="Step-by-step tutorial for Basecamp 3, The Trouble with Threads, covering a race between threads in race.c, threads in /proc, designing and writing a bounded buffer with a mutex and two condition variables, testing it scenario by scenario with the instructor harness, reading make check, the report, and submitting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -43,8 +43,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 3 · Weeks 5–9 · due Sun Feb 28</div>
-    <h1>Watch a race, then build the <span class="accent">cure</span></h1>
-    <p class="lede">This page walks you through Lab03 step by step. In this lab, you first make a race visible. Four threads increment one shared counter, and some of the increments vanish. Then you build the standard cure, a bounded buffer that many threads can share safely, from one mutex and two condition variables. This page and the header comment of each file in <code>labs/03-concurrency/submit/</code> are the specification for this lab.</p>
+    <h1>A race between threads, and a <span class="accent">bounded buffer</span></h1>
+    <p class="lede">This page guides you through Lab03 step by step. In Part 1, four threads increment one shared counter without a lock, and you see that some of the increments are lost. In Part 2, you write a bounded buffer that many threads can use at the same time without losing anything. You build it with one mutex and two condition variables. This page and the header comment of each file in <code>labs/03-concurrency/submit/</code> are the specification for this lab.</p>
     <div class="steps-map">
       <div><b>Step 0–2</b>Get the lab, race.c, and threads in /proc</div>
       <div><b>Step 3</b>Design the array struct</div>
@@ -95,7 +95,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, pull the new lab.</b></p>
           <div class="code"><span class="ln">git pull upstream main</span><span class="ln">git push</span><span class="ln">ls labs/03-concurrency/submit     <span class="c"># array.c  array.h  race.c  report.md</span></span></div>
-          <p>Lab03 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release never touches your <code>submit/</code> directories, so your earlier work stays as it is.</p>
+          <p>Lab03 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release does not change your <code>submit/</code> directories, so your earlier work stays as it is.</p>
           <p>In this lab, you edit the four files below.</p>
           <div class="table-wrap">
             <table class="t">
@@ -112,20 +112,20 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Boot the VM, and share the whole Lab03 directory with it.</b></p>
           <div class="code"><span class="ln">SHARE=$PWD/labs/03-concurrency env/run.sh</span></div>
-          <p>Run it from the repository root. Note that this lab shares <code>labs/03-concurrency</code>, not only its <code>submit/</code> directory. The VM now sees <code>submit/</code> and <code>check/</code> side by side under <code>/share</code>. You need <code>check/</code> in Step 5, because it holds the test harness for Part 2.</p>
+          <p>Run it from the repository root. This lab shares the whole <code>labs/03-concurrency</code> directory and not only its <code>submit/</code> directory, so the VM sees both <code>submit/</code> and <code>check/</code> under <code>/share</code>. You need <code>check/</code> in Step 5, because it contains the test harness for Part 2, which is a program that calls your functions and checks what they do.</p>
         </li>
         <li>
           <p><b>In the VM, look around, and count the CPUs.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">ls                        <span class="c"># README.md  check  submit</span></span><span class="ln">nproc                     <span class="c"># 2</span></span></div>
-          <p>The VM has two CPUs. Therefore, two of your threads can run <span class="ref" data-sec="L05 §3.1" data-title="Concurrency and parallelism" data-href="../lectures/05-thread.html#s3-1">in parallel<span class="ref-body">Concurrency on a single core means the threads' instructions are interleaved over time, as the scheduler switches among them. Parallelism on multiple cores means instructions really run at the same time. Either way, a program cannot assume any order between two threads' instructions.</span></span>, at the same instant. Every command in this lab runs from <code>/share</code>.</p>
+          <p>The VM has two CPUs, so two of your threads can run <span class="ref" data-sec="L05 §3.1" data-title="Concurrency and parallelism" data-href="../lectures/05-thread.html#s3-1">in parallel<span class="ref-body">On a single core, the scheduler switches among the threads, so their instructions are interleaved over time. This is concurrency. On multiple cores, instructions of different threads really run at the same time. This is parallelism. In both cases, a program cannot assume any order between the instructions of two threads.</span></span>, which means at the same instant. Run every command in this lab from <code>/share</code>.</p>
         </li>
         <li>
           <p><b>In the VM, compile race.c, and run it.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -pthread -o /tmp/race submit/race.c</span><span class="ln">/tmp/race racy</span><span class="ln hl">COUNT=0</span></div>
-          <p>These are exactly the flags that <code>make check</code> uses. <code>-Wall -Werror</code> turns every warning into an error. <code>-O2</code> turns on optimization. <code>-pthread</code> tells gcc that the program uses POSIX threads, so it compiles and links with thread support. <code>-o /tmp/race</code> puts the binary outside <code>/share</code>, because it is a build product, not part of your submission. The count is 0, because both <code>TODO</code> comments in race.c are still empty and no thread ever runs. From now on, you edit on your laptop, save, and then recompile and rerun in the VM.</p>
+          <p><code>make check</code> uses exactly the same flags. <code>-Wall -Werror</code> turns every warning into an error. <code>-O2</code> turns on optimization. <code>-pthread</code> tells gcc that the program uses POSIX threads, so it compiles and links with thread support. <code>-o /tmp/race</code> puts the binary outside <code>/share</code>, because you do not submit the binary. The count is 0, because you have not filled in the two <code>TODO</code> comments in race.c yet, so the program does not start any threads. From now on, you edit on your laptop, save, and then recompile and rerun in the VM.</p>
         </li>
       </ol>
-      <p>Lab03 opens in week 5, together with Lecture 08. Synchronization is the subject of Lectures 08 to 10, which arrive while you work on this lab. Therefore, a new idea is underlined with a dashed line where you first need it. Click it for a short explanation and a link to the lecture section.</p>
+      <p>Lab03 opens in week 5, together with Lecture 08. Lectures 08 to 10 are about synchronization, and we cover them while you work on this lab. A new idea is underlined with a dashed line where you first need it, and you can click it to see a short explanation and a link to the lecture section.</p>
     </div>
   </div>
 </section>
@@ -133,8 +133,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <section class="chapter" id="s1">
   <div class="ch-head">
     <div class="ch-no">Step 1</div>
-    <h2>race.c, making the race happen</h2>
-    <p class="ch-lede">The goal of this step is to see a <span class="ref" data-sec="L05 §3.3" data-title="Data race vs. race condition" data-href="../lectures/05-thread.html#s3-3">race<span class="ref-body">A data race is two threads accessing the same memory location without synchronization, where at least one access is a write. A race condition is incorrect behavior caused by the order in which the threads run.</span></span> lose updates, and then to prevent it with a lock. Four threads (<code>NTHREADS</code>) each increment one shared counter 2,000,000 times (<code>NITER</code>). <code>race racy</code> increments the counter bare, and it must print a different wrong <code>COUNT=</code> on each run. <code>race locked</code> increments it under the mutex, and it must print <code>COUNT=8000000</code> every time.</p>
+    <h2>race.c, with and without a lock</h2>
+    <p class="ch-lede">The goal of this step is to see how a <span class="ref" data-sec="L05 §3.3" data-title="Data race vs. race condition" data-href="../lectures/05-thread.html#s3-3">race<span class="ref-body">A data race happens when two threads access the same memory location without synchronization and at least one of them writes to it. A race condition is incorrect behavior caused by the order in which the threads run.</span></span> loses updates, and then to prevent it with a lock. The program has four threads (<code>NTHREADS</code>), and each of them increments the same shared counter 2,000,000 times (<code>NITER</code>). <code>race racy</code> increments the counter without a lock, and it must print a different wrong <code>COUNT=</code> on each run. <code>race locked</code> increments it while holding the mutex, and it must print <code>COUNT=8000000</code> every time.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
@@ -142,26 +142,26 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>race.c</code>, and fill in the TODO in <code>worker</code>.</b></p>
-          <p>The worker repeats <code>NITER</code> times. If <code>use_lock</code> is set, it increments the counter while it holds the <span class="ref" data-sec="L09 §3.1" data-title="POSIX mutex locks" data-href="../lectures/09-semaphore.html#s3-1">mutex<span class="ref-body">A mutex is a lock. <code>pthread_mutex_lock</code> takes it, and it sleeps if another thread holds it. <code>pthread_mutex_unlock</code> gives it back. Therefore, at most one thread at a time runs the code between the two calls.</span></span> <code>lock</code>, which race.c already declares. Otherwise it increments the counter bare. The increment is then the <span class="ref" data-sec="L08 §1.1" data-title="The critical section" data-href="../lectures/08-synchronization.html#s1-1">critical section<span class="ref-body">The part of a program that accesses a shared resource is its critical section. Mutual exclusion means that at most one thread is in its critical section at a time.</span></span>. <a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> shows the two calls.</p>
+          <p>The worker increments the counter <code>NITER</code> times. If <code>use_lock</code> is set, it does each increment while it holds the <span class="ref" data-sec="L09 §3.1" data-title="POSIX mutex locks" data-href="../lectures/09-semaphore.html#s3-1">mutex<span class="ref-body">A mutex is a lock. A thread calls <code>pthread_mutex_lock</code> to take it, and sleeps if another thread holds it. It calls <code>pthread_mutex_unlock</code> to release it. Therefore, at most one thread at a time runs the code between the two calls.</span></span> <code>lock</code>, which race.c already declares. Otherwise, it increments the counter without the lock. The increment is the <span class="ref" data-sec="L08 §1.1" data-title="The critical section" data-href="../lectures/08-synchronization.html#s1-1">critical section<span class="ref-body">The part of a program that accesses a shared resource is called its critical section. Mutual exclusion means that at most one thread is in its critical section at a time.</span></span> of this program, because it is the code that accesses the shared counter. <a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> shows how to lock and unlock a mutex.</p>
         </li>
         <li>
           <p><b>Fill in the TODO in <code>main</code>.</b></p>
-          <p>Start <code>NTHREADS</code> workers, and then wait for <em>all</em> of them, before the <code>printf</code> that is already there. <a href="https://man7.org/linux/man-pages/man3/pthread_create.3.html" target="_blank" rel="noopener">pthread_create(3)</a> starts a thread, and <a href="https://man7.org/linux/man-pages/man3/pthread_join.3.html" target="_blank" rel="noopener">pthread_join(3)</a> waits for one, as <a href="../lectures/05-thread.html#s2-1">Lecture 05 §2.1</a> showed.</p>
+          <p>Start <code>NTHREADS</code> workers, and then wait for <em>all</em> of them. Both must happen before the <code>printf</code> that is already there. <a href="https://man7.org/linux/man-pages/man3/pthread_create.3.html" target="_blank" rel="noopener">pthread_create(3)</a> starts a thread, and <a href="https://man7.org/linux/man-pages/man3/pthread_join.3.html" target="_blank" rel="noopener">pthread_join(3)</a> waits for one thread to finish, as <a href="../lectures/05-thread.html#s2-1">Lecture 05 §2.1</a> showed.</p>
         </li>
         <li>
           <p><b>In the VM, recompile with the gcc command of Step 0, and run the racy mode three times.</b></p>
           <div class="code"><span class="ln">for i in 1 2 3; do /tmp/race racy; done</span></div>
-          <p>The <code>for</code> loop runs the program three times. You get three <em>different</em> counts, all below 8000000. In our runs in the VM, usually 8% to 50% of the increments vanished, and the share depends on your laptop. Write the three counts down, because report question 1 asks for them.</p>
+          <p>The <code>for</code> loop runs the program three times. You get three <em>different</em> counts, all below 8000000. In our runs in the VM, usually 8% to 50% of the increments were lost. Your percentage depends on your laptop. Write the three counts down, because report question 1 asks for them.</p>
         </li>
         <li>
           <p><b>Run the locked mode.</b></p>
           <div class="code"><span class="ln">/tmp/race locked</span></div>
-          <p>It prints <code>COUNT=8000000</code>, every time you run it.</p>
+          <p>It prints <code>COUNT=8000000</code> every time you run it, because the lock lets only one thread at a time increment the counter.</p>
         </li>
         <li>
           <p><b>Time both modes.</b></p>
           <div class="code"><span class="ln">time /tmp/race racy</span><span class="ln">time /tmp/race locked</span></div>
-          <p><code>time</code> is a bash keyword. It runs the command, and then it prints three lines. Look at <code>real</code>, the wall-clock time. The locked run takes roughly thirty times as long as the racy run. The lock makes the count correct, but it is not free.</p>
+          <p><code>time</code> is a bash keyword. It runs the command, and then it prints three lines. Look at the <code>real</code> line, which is the wall-clock time. The locked run takes roughly thirty times as long as the racy run. The lock makes the count correct, but the program spends extra time on locking and unlocking.</p>
         </li>
       </ol>
     </div>
@@ -170,8 +170,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <figcaption><span class="fno">Fig. 1.1</span>Sample output in the VM. Your counts and times differ, and they change from run to run.</figcaption>
     </figure>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>racy</code> prints exactly 8000000 every time.</b> <a href="../lectures/05-thread.html#s3-3">Lecture 05 §3.3</a> says the compiler may assume a data race never happens, so at <code>-O2</code> gcc may turn a loop whose only work is <code>counter++</code> into one addition. Follow the header's shape, <em>one</em> loop that decides on every iteration whether to lock. <b><code>COUNT=0</code> or a tiny number.</b> main printed before the workers finished. Check that every thread is joined. <b><code>locked</code> is not 8000000.</b> Something touches the counter outside the lock.</p></div>
-    <div class="note"><span class="note-tag">Rule</span><p><code>racy</code> mode must actually race. Therefore, "fixing" the demonstration with atomic operations does not pass it. A check fails if <code>_Atomic</code>, <code>stdatomic</code>, <code>__atomic</code> or <code>atomic_fetch</code> appears in race.c outside <code>//</code> comments.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b><code>racy</code> prints exactly 8000000 every time.</b> <a href="../lectures/05-thread.html#s3-3">Lecture 05 §3.3</a> says that the compiler may assume a data race never happens. So with <code>-O2</code>, gcc may turn a loop that only does <code>counter++</code> into one addition. Write the loop as the header describes it, which is <em>one</em> loop that decides on every iteration whether to lock. <b><code>COUNT=0</code> or a tiny number.</b> The main thread printed the count before the workers finished. Check that you join every thread. <b><code>locked</code> is not 8000000.</b> Some code accesses the counter without holding the lock.</p></div>
+    <div class="note"><span class="note-tag">Rule</span><p>The <code>racy</code> mode must really have a race, so you may not "fix" it with atomic operations. A check fails if <code>_Atomic</code>, <code>stdatomic</code>, <code>__atomic</code> or <code>atomic_fetch</code> appears in race.c outside <code>//</code> comments.</p></div>
   </div>
 </section>
 
@@ -179,31 +179,31 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 2</div>
     <h2>Threads in /proc</h2>
-    <p class="ch-lede">The goal of this step is to see the four workers the way the kernel sees them, and to find out what they have in common. There is no code in this step. Write down what you see, because report question 2 needs it.</p>
+    <p class="ch-lede">The goal of this step is to look at the four workers in /proc, and to find out what they have in common. You do not write code in this step. Write down what you see, because you need it for report question 2.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
     <div class="prose">
       <ol>
         <li>
-          <p><b>In the VM, start a locked run in the background, and freeze it a moment later.</b></p>
+          <p><b>In the VM, start a locked run in the background, and stop it a moment later.</b></p>
           <div class="code"><span class="ln">/tmp/race locked &amp; sleep 0.01; kill -STOP $!</span></div>
-          <p>A locked run lasts about a second or less, which is too short to look at by hand. Therefore, you stop it. The <code>&amp;</code> starts the program in the background, and the shell prints its job number, <code>[1]</code>, and its PID. The shell keeps that PID in <code>$!</code>. <code>sleep 0.01</code> gives main 10 ms to create its workers. <code>kill -STOP</code> then sends the signal <code>SIGSTOP</code>, whose default action is stop and which cannot be caught (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). The process stays frozen while you look at it. The shell reports the job as <code>Stopped</code> after your next command, as in Fig. 2.1.</p>
+          <p>A locked run takes about a second or less, which is too short to look at by hand, so you stop it in the middle. The <code>&amp;</code> starts the program in the background, and the shell prints its job number, <code>[1]</code>, and its PID. The shell keeps that PID in <code>$!</code>. <code>sleep 0.01</code> gives main 10 ms to create its workers. <code>kill -STOP</code> then sends the signal <code>SIGSTOP</code>. Its default action is to stop the process, and the process cannot catch it (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). The process stays stopped while you look at it. The shell reports the job as <code>Stopped</code> after your next command, as in Fig. 2.1.</p>
         </li>
         <li>
           <p><b>List the tasks of the process, and read its thread count.</b></p>
           <div class="code"><span class="ln">ls /proc/$!/task</span><span class="ln">grep Threads /proc/$!/status</span></div>
-          <p>Linux keeps one <span class="ref" data-sec="L05 §0.1" data-title="Multiple threads in one process" data-href="../lectures/05-thread.html#s0-1">task<span class="ref-body">On Linux, every thread is its own task_struct (Lecture 05 §0.1). <code>/proc/&lt;pid&gt;/task/</code> has one entry per thread.</span></span> for every thread. Count the entries, and read the <code>Threads</code> line, as in <a href="../recitations/r02-running-system.html#a">Recitation 02 Part 1</a>. If <code>Threads</code> shows fewer than 5, some workers were not created yet or had already finished. In that case, end the job as in item 4, and try item 1 again.</p>
+          <p>Linux keeps one <span class="ref" data-sec="L05 §0.1" data-title="Multiple threads in one process" data-href="../lectures/05-thread.html#s0-1">task<span class="ref-body">On Linux, every thread has its own task_struct (Lecture 05 §0.1). <code>/proc/&lt;pid&gt;/task/</code> has one entry per thread.</span></span> for every thread, and each task has an entry in this directory. Count the entries, and compare your count with the <code>Threads</code> line, as in <a href="../recitations/r02-running-system.html#a">Recitation 02 Part 1</a>. You should see 5, which is the main thread and its four workers. If <code>Threads</code> shows fewer than 5, some workers were not created yet or had already finished. In that case, end the job as in item 4, and try item 1 again.</p>
         </li>
         <li>
           <p><b>Go into the task directory, and compare the open files of two tasks.</b></p>
           <div class="code"><span class="ln">cd /proc/$!/task</span><span class="ln">ls -l &lt;tid1&gt;/fd</span><span class="ln">ls -l &lt;tid2&gt;/fd</span></div>
-          <p>Use two of the numbers that <code>ls</code> printed. Each task directory holds the same files as a process directory. Its <code>fd</code> directory lists the open file descriptors, as links to what they refer to, as in <a href="../recitations/r02-running-system.html#a">Recitation 02 Part 1</a>. Write down whether the two lists are the same.</p>
+          <p>For the two task IDs, use two of the numbers that <code>ls</code> printed. A task directory has the same files as a process directory. Its <code>fd</code> directory has one link for each open file descriptor, and the link shows which file the descriptor refers to, as in <a href="../recitations/r02-running-system.html#a">Recitation 02 Part 1</a>. Write down whether the two lists are the same.</p>
         </li>
         <li>
-          <p><b>Leave the directory, and end the frozen run.</b></p>
+          <p><b>Leave the directory, and end the stopped run.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">kill -KILL %1</span><span class="ln">jobs</span></div>
-          <p><code>%1</code> names job 1, so you do not need to type the PID. <code>SIGKILL</code> ends the frozen run (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). It prints no <code>COUNT</code>, which is fine. The shell may print the <code>Stopped</code> line once more. <code>jobs</code> lists your background jobs, and it reports job 1 as <code>Killed</code>.</p>
+          <p><code>%1</code> means job 1, so you do not need to type the PID. <code>SIGKILL</code> ends the stopped run (<a href="../lectures/04-ipc.html#s1-2">Lecture 04 §1.2</a>). The run does not print <code>COUNT</code>, because you killed it before it finished. The shell may print the <code>Stopped</code> line once more. <code>jobs</code> lists your background jobs, and it reports job 1 as <code>Killed</code>.</p>
         </li>
       </ol>
     </div>
@@ -219,7 +219,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 3</div>
     <h2>Design the array struct</h2>
-    <p class="ch-lede">The goal of this step is to design the <code>array</code> type in <code>array.h</code>, namely to decide what the struct must hold so that the four functions of Part 2 can work. Decide the design on paper before you write any C.</p>
+    <p class="ch-lede">The goal of this step is to design the <code>array</code> type in <code>array.h</code>. You decide what the struct must store so that the four functions of Part 2 can work. Do the design on paper before you write any C.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -227,33 +227,33 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>array.h</code>.</b></p>
-          <p>It gives the four prototypes, and the harness calls them exactly as declared there. It also lists what the struct needs. That is storage for <code>ARRAY_SIZE</code> <code>char *</code> values, bookkeeping, one mutex, and two <span class="ref" data-sec="L10 §1.1" data-title="wait, signal, queue" data-href="../lectures/10-monitors.html#s1-1">condition variables<span class="ref-body">A condition variable lets a thread wait until a condition is true. Its wait operation blocks the caller and releases the lock, so that others can enter. Its signal operation resumes one waiting thread, and it has no effect if no thread waits.</span></span>. The storage and the synchronization are fixed by the header. The bookkeeping is your design.</p>
+          <p>The header has the prototypes of the four functions. Do not change them, because the harness calls the functions exactly as they are declared there. The header also lists what the struct needs, which is storage for <code>ARRAY_SIZE</code> <code>char *</code> values, bookkeeping, one mutex, and two <span class="ref" data-sec="L10 §1.1" data-title="wait, signal, queue" data-href="../lectures/10-monitors.html#s1-1">condition variables<span class="ref-body">A thread uses a condition variable to wait until a condition is true. The wait operation blocks the caller and releases the lock, so that other threads can enter. The signal operation resumes one waiting thread, and it has no effect if no thread is waiting.</span></span>. The bookkeeping is the information that tells you which slots are in use. The header fixes the storage and the synchronization, and you design the bookkeeping.</p>
         </li>
         <li>
           <p><b>Read the worked example below, a stack of ints that is <em>not</em> thread-safe.</b></p>
           <div class="code"><span class="ln"><span class="c">/* stack.h, the interface and the struct behind it */</span></span><span class="ln">#pragma once</span><span class="ln">#define STACK_SIZE 10</span><span class="ln"> </span><span class="ln">typedef struct {</span><span class="ln">    int array[STACK_SIZE];</span><span class="ln">    int top;</span><span class="ln">} stack;</span><span class="ln"> </span><span class="ln">int  stack_init(stack *s);</span><span class="ln">int  stack_push(stack *s, int element);</span><span class="ln">int  stack_pop (stack *s, int *element);</span><span class="ln">void stack_free(stack *s);</span></div>
-          <p>A header file is the interface, and it says <em>what</em> the functions do. The C file is the implementation, and it says <em>how</em>. In this stack, <code>stack_push</code> returns -1 when the stack is full, and <code>stack_pop</code> returns -1 when it is empty. Otherwise, each returns 0. Your array copies three conventions from it. First, the header starts with <code>#pragma once</code>. Second, every function that can fail returns an int status, and 0 means success. Third, an output comes back through a pointer parameter, as in <code>stack_pop</code>'s <code>int *element</code> and <code>array_get</code>'s <code>char **hostname</code>.</p>
-          <p>However, your array differs from the stack in three ways. First, it stores <code>char *</code> values. Second, it is safe under any number of threads. Third, where the stack <em>fails</em> when it is full or empty, your array <span class="ref" data-sec="L08 §4.4" data-title="Blocking vs. non-blocking" data-href="../lectures/08-synchronization.html#s4-4">blocks<span class="ref-body">A thread blocks when it gives up the CPU and sleeps until an event occurs. The scheduler runs someone else in the meantime. A thread that instead loops and checks again and again is busy waiting, and it burns CPU the whole time.</span></span>, namely it waits until the call can succeed.</p>
+          <p>The header file is the interface, which says <em>what</em> the functions do. The C file is the implementation, which says <em>how</em> they do it. In this stack, <code>stack_push</code> returns -1 when the stack is full, and <code>stack_pop</code> returns -1 when it is empty. Otherwise, each returns 0. Your array follows three conventions of this stack. First, the header starts with <code>#pragma once</code>. Second, every function that can fail returns an int status, and 0 means success. Third, a function gives back a value through a pointer parameter, as in <code>stack_pop</code>'s <code>int *element</code> and <code>array_get</code>'s <code>char **hostname</code>.</p>
+          <p>However, your array differs from the stack in three ways. First, it stores <code>char *</code> values. Second, any number of threads can use it at the same time. Third, the stack <em>fails</em> when it is full or empty, but your array <span class="ref" data-sec="L08 §4.4" data-title="Blocking vs. non-blocking" data-href="../lectures/08-synchronization.html#s4-4">blocks<span class="ref-body">A thread blocks when it gives up the CPU and sleeps until an event occurs. The scheduler runs another thread in the meantime. If a thread loops and checks again and again, it is busy waiting, and it uses the CPU the whole time.</span></span>, which means that the call waits until it can succeed.</p>
         </li>
         <li>
-          <p><b>Choose the bookkeeping. It must answer the three questions below at any moment.</b></p>
+          <p><b>Choose the bookkeeping. At any moment, it must answer the three questions below.</b></p>
           <ul>
             <li>Where does the next <code>put</code> store its pointer?</li>
             <li>Where does the next <code>get</code> take its pointer from?</li>
-            <li>How many items are held right now, so that you can tell "full" from "empty"?</li>
+            <li>How many items are in the array right now, so that you can tell "full" from "empty"?</li>
           </ul>
         </li>
         <li>
           <p><b>Test your design by hand.</b></p>
-          <p>Draw 8 slots, and simulate <code>put</code> ×8, <code>get</code> ×3, <code>put</code> ×3, <code>get</code> ×8. Every value of your bookkeeping must stay inside the array. The three puts in the third batch have to reuse slots that the gets freed.</p>
+          <p>Draw 8 slots, and simulate <code>put</code> ×8, <code>get</code> ×3, <code>put</code> ×3, <code>get</code> ×8. After every operation, check that the positions in your bookkeeping are still inside the array. The array is full after the first 8 puts, so the 3 later puts have to reuse the slots that the 3 gets freed.</p>
         </li>
         <li>
           <p><b>Write the struct in <code>array.h</code>.</b></p>
-          <p>Replace the placeholder field <code>todo_delete_me</code> with your storage, your bookkeeping, the mutex, and the two condition variables. The two condition variables mean two different things, namely "there is now space" and "there is now an item". Give them names that say which is which.</p>
+          <p>Replace the placeholder field <code>todo_delete_me</code> with your storage, your bookkeeping, the mutex, and the two condition variables. One condition variable means "there is now space", and the other means "there is now an item". Give them names that show this difference.</p>
         </li>
       </ol>
     </div>
-    <div class="note"><span class="note-tag">What the checks require of the design</span><p>Each item put must come out exactly once. The checks do not test the order in which items come out. The array stores the <em>pointers</em> it is given, and it never copies the strings.</p></div>
+    <div class="note"><span class="note-tag">What the checks require of the design</span><p>Each item that is put into the array must come out exactly once. The checks do not test the order in which items come out. The array stores the <em>pointers</em> that it receives, and it never copies the strings.</p></div>
   </div>
 </section>
 
@@ -261,14 +261,14 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 4</div>
     <h2>array.c and its four functions</h2>
-    <p class="ch-lede">The goal of this step is to write the four functions in <code>array.c</code>, so that <code>array_put</code> blocks while the array is full and <code>array_get</code> blocks while it is empty. Both wait on a condition variable, and both return 0 on success. Together with the struct, they form a <span class="ref" data-sec="L10 §0.2" data-title="What a monitor is" data-href="../lectures/10-monitors.html#s0-2">monitor<span class="ref-body">A monitor keeps shared variables together with the functions that use them, and only one thread at a time is active inside it. In C, you build one yourself. Every function holds one mutex while it touches the shared variables.</span></span>.</p>
+    <p class="ch-lede">The goal of this step is to write the four functions in <code>array.c</code>, so that <code>array_put</code> blocks while the array is full and <code>array_get</code> blocks while it is empty. Both functions wait on a condition variable, and both return 0 on success. Together, the struct and the four functions form a <span class="ref" data-sec="L10 §0.2" data-title="What a monitor is" data-href="../lectures/10-monitors.html#s0-2">monitor<span class="ref-body">A monitor keeps shared variables together with the functions that use them, and only one thread at a time is active inside it. C has no monitors, so you build one yourself. Every function holds the same mutex while it uses the shared variables.</span></span>.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>Read the lecture's rules first.</b></p>
-          <p><a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> lists the three rules, and its table says what <code>pthread_cond_wait</code> does with the mutex and whom <code>pthread_cond_signal</code> wakes. The table below gives what each function must do.</p>
+          <p><a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> lists three rules. Its table says what <code>pthread_cond_wait</code> does with the mutex, and which thread <code>pthread_cond_signal</code> wakes. The table below says what each of your functions must do.</p>
         </li>
       </ol>
     </div>
@@ -277,8 +277,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <thead><tr><th>function</th><th>what it must do</th><th>read first</th></tr></thead>
         <tbody>
           <tr><td>array_init</td><td>Set the bookkeeping to "empty", and initialize the mutex and both condition variables. Return 0.</td><td><a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> for the mutex, <a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> for the condition variables</td></tr>
-          <tr><td>array_put</td><td>Wait while the array is full, store the pointer, update the bookkeeping, and let a waiting getter know. Return 0.</td><td><a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> for the mutex, <a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> for the wait and the signal</td></tr>
-          <tr><td>array_get</td><td>The mirror image. Wait while the array is empty, take a pointer out through <code>*hostname</code>, update the bookkeeping, and let a waiting putter know. Return 0.</td><td>the same two sections</td></tr>
+          <tr><td>array_put</td><td>Wait while the array is full, store the pointer, update the bookkeeping, and wake a thread that is waiting in array_get. Return 0.</td><td><a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> for the mutex, <a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> for the wait and the signal</td></tr>
+          <tr><td>array_get</td><td>The same in the other direction. Wait while the array is empty, take a pointer out and store it in <code>*hostname</code>, update the bookkeeping, and wake a thread that is waiting in array_put. Return 0.</td><td>the same two sections</td></tr>
           <tr><td>array_free</td><td>Release what <code>array_init</code> created.</td><td><a href="../lectures/09-semaphore.html#s3-1">Lecture 09 §3.1</a> for the mutex, <a href="../lectures/10-monitors.html#s3-2">Lecture 10 §3.2</a> for the condition variables</td></tr>
         </tbody>
       </table>
@@ -286,23 +286,23 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <div class="prose">
       <ol start="2">
         <li>
-          <p><b>Before you write <code>array_put</code>, answer the six questions below on paper.</b> <code>array_get</code> has the same questions.</p>
+          <p><b>Before you write <code>array_put</code>, answer the six questions below on paper.</b> The same questions apply to <code>array_get</code>.</p>
           <ol>
             <li>Which lines read or change the shared bookkeeping? The mutex must be held for all of them.</li>
-            <li>What exactly is the condition for "I must wait"? On which of your two condition variables do you wait for it?</li>
+            <li>What exactly is the condition under which the thread must wait? On which of your two condition variables does it wait?</li>
             <li>What does <code>pthread_cond_wait</code> do with the mutex while the thread sleeps, and in what state is the mutex when it returns?</li>
-            <li>When the wait returns, is your condition guaranteed to be true? Think of two getters and one put. <a href="../lectures/10-monitors.html#s1-3">Lecture 10 §1.3</a> lets you step through this exact scenario, with <code>if</code> and with <code>while</code>.</li>
-            <li>After you change the state, which thread could now be able to continue, and on which condition variable is it waiting?</li>
-            <li>Is there a path out of the function that leaves the mutex locked?</li>
+            <li>When the wait returns, is your condition guaranteed to be true? Think of two getters and one put. <a href="../lectures/10-monitors.html#s1-3">Lecture 10 §1.3</a> has an interactive version of exactly this scenario, with <code>if</code> and with <code>while</code>.</li>
+            <li>After you change the state, which thread may now be able to continue, and on which condition variable is it waiting?</li>
+            <li>Can the function return on some path while the mutex is still locked?</li>
           </ol>
         </li>
         <li>
           <p><b>Write <code>array_init</code> and <code>array_free</code>, then <code>array_put</code>, then <code>array_get</code>.</b></p>
-          <p>Delete each <code>(void)</code> line and each <code>return -1</code> of the starter as you fill in the function. Then go to Step 5, which compiles and tests your code.</p>
+          <p>When you fill in a function, delete the <code>(void)</code> lines and the <code>return -1</code> that the starter file has there. Then go to Step 5, where you compile and test your code.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">Blocking, not polling</span><p>Blocking means a wait on a condition variable. A loop that unlocks, locks again, and rechecks the state is busy waiting, even though it uses the mutex. A waiting thread must burn almost no CPU, and the <code>no-busy-wait</code> check in Step 5 measures exactly that.</p></div>
+    <div class="note note-warn"><span class="note-tag">Blocking, not polling</span><p>In this lab, a thread blocks by waiting on a condition variable. If the thread loops, and in each pass it unlocks, locks again, and rechecks the state, it is busy waiting, even though it uses the mutex. A waiting thread must use almost no CPU, and the <code>no-busy-wait</code> check in Step 5 measures this.</p></div>
   </div>
 </section>
 
@@ -310,7 +310,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 5</div>
     <h2>Test one guarantee at a time</h2>
-    <p class="ch-lede">The goal of this step is to test each promise of your array on its own, with the instructor harness <code>check/array-test.c</code>. The harness is not secret, so read it. Each scenario tests one guarantee. Run them in order, and fix the first one that fails.</p>
+    <p class="ch-lede">The goal of this step is to test your array with the instructor harness <code>check/array-test.c</code>. The harness has several scenarios, and each scenario tests one guarantee that your array must give. Run them in order, and when one fails, fix it before you go on. You may read the harness to see exactly what it does.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -318,17 +318,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>In the VM, in <code>/share</code>, compile the harness together with your array.c.</b></p>
           <div class="code"><span class="ln">gcc -Wall -Werror -O2 -pthread -Isubmit -o /tmp/array-test \</span><span class="ln">    check/array-test.c submit/array.c</span></div>
-          <p><code>-Isubmit</code> adds <code>submit/</code> to the directories that gcc searches for header files. Therefore, the line <code>#include "array.h"</code> in the harness finds your header. If you run the harness with the starter files, every scenario prints <code>FAIL init</code>, because the starter's <code>array_init</code> returns -1.</p>
+          <p><code>-Isubmit</code> adds <code>submit/</code> to the directories that gcc searches for header files, so the line <code>#include "array.h"</code> in the harness finds your header. If you run the harness with the starter files, every scenario prints <code>FAIL init</code>, because the starter's <code>array_init</code> returns -1.</p>
         </li>
         <li>
           <p><b>Run <code>roundtrip</code>.</b></p>
           <div class="code"><span class="ln">/tmp/array-test roundtrip</span><span class="ln hl">OK roundtrip</span></div>
-          <p>One thread puts three strings, gets three back, and checks that each one came out exactly once.</p>
+          <p>One thread puts three strings into the array, gets three strings back, and checks that each one came out exactly once.</p>
         </li>
         <li>
           <p><b>Run <code>blocks-empty</code>.</b></p>
           <div class="code"><span class="ln">/tmp/array-test blocks-empty</span><span class="ln hl">CPU_MS=0</span><span class="ln hl">OK blocks-empty</span></div>
-          <p>A second thread calls <code>array_get</code> on the empty array. The harness sleeps for one second, and checks that the get has not returned. Then it puts one item, and checks that the waiting get returns that item. <code>CPU_MS</code> is the CPU time, in milliseconds, that the kernel charged to the whole program during that second, the CPU used in its accounting information (<a href="../lectures/03-process.html#s3-2">Lecture 03 §3.2</a>). A thread that sleeps uses almost none. The check <code>no-busy-wait</code> requires a value below 500.</p>
+          <p>A second thread calls <code>array_get</code> on the empty array. The harness sleeps for one second, and then checks that the get has not returned. Then it puts one item, and checks that the waiting get returns this item. <code>CPU_MS</code> is the CPU time, in milliseconds, that the whole program used during this second. The kernel records it in the accounting information of the process (<a href="../lectures/03-process.html#s3-2">Lecture 03 §3.2</a>). A thread that sleeps uses almost no CPU time. The check <code>no-busy-wait</code> requires a value below 500.</p>
         </li>
         <li>
           <p><b>Run <code>blocks-full</code>.</b></p>
@@ -338,12 +338,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Run <code>stress</code>, first once and then 20 times.</b></p>
           <div class="code"><span class="ln">/tmp/array-test stress</span><span class="ln hl">OK stress</span><span class="ln">for i in $(seq 20); do /tmp/array-test stress; done | sort | uniq -c</span><span class="ln hl">     20 OK stress</span></div>
-          <p><code>stress</code> runs 2 producers and 2 consumers at once. Each producer puts 500 items (<code>PER</code> in the harness), and every item must come out exactly once. A bug in a concurrent program may show up in one run and hide in the next. Therefore, you run it 20 times. <code>seq 20</code> prints the numbers 1 to 20. <code>sort</code> puts identical lines next to each other, and <code>uniq -c</code> prints each distinct line once, with its count. A single line <code>20 OK stress</code> means that all 20 runs passed.</p>
+          <p><code>stress</code> runs 2 producers and 2 consumers at once. Each producer puts 500 items (<code>PER</code> in the harness), and every item must come out exactly once. A bug in a concurrent program may cause a failure in one run and not in the next one, so you run the scenario 20 times. <code>seq 20</code> prints the numbers 1 to 20. <code>sort</code> puts identical lines next to each other, and <code>uniq -c</code> prints each distinct line once, with its count. A single line <code>20 OK stress</code> means that all 20 runs passed.</p>
         </li>
         <li>
           <p><b>Build the harness with ThreadSanitizer, and run <code>stress</code> again.</b></p>
           <div class="code"><span class="ln">gcc -g -O1 -fsanitize=thread -pthread -Isubmit -o /tmp/array-tsan \</span><span class="ln">    check/array-test.c submit/array.c</span><span class="ln">/tmp/array-tsan stress</span><span class="ln hl">OK stress</span></div>
-          <p><code>-fsanitize=thread</code> builds the program with ThreadSanitizer, which <a href="../recitations/r06-concurrency-bugs.html">Recitation 06</a> introduces. It watches every memory access while the program runs. When two threads touch the same location without synchronization, it prints <code>WARNING: ThreadSanitizer: data race</code>, with the file and line of both accesses. <code>-g</code> puts those line numbers into the binary. A correct array prints only <code>OK stress</code>.</p>
+          <p><code>-fsanitize=thread</code> builds the program with ThreadSanitizer, a tool from <a href="../recitations/r06-concurrency-bugs.html">Recitation 06</a>. It checks every memory access while the program runs. When two threads access the same location without synchronization, it prints <code>WARNING: ThreadSanitizer: data race</code>, with the file and line of both accesses. <code>-g</code> puts those line numbers into the binary. A correct array prints only <code>OK stress</code>.</p>
         </li>
       </ol>
     </div>
@@ -353,13 +353,13 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <tbody>
           <tr><td>FAIL init</td><td><code>array_init</code> did not return 0</td><td>the starter's <code>return -1</code> is still there</td></tr>
           <tr><td>FAIL put, FAIL get</td><td>a call returned non-zero, or <code>array_get</code> gave back NULL</td><td>the return values, and what you store into <code>*hostname</code></td></tr>
-          <tr><td>FAIL multiset</td><td>an item came out twice, or never</td><td>the bookkeeping, so redo the simulation of Step 3. Then check that every update happens while the mutex is held, and go back to Step 4 question 4</td></tr>
+          <tr><td>FAIL multiset</td><td>an item came out twice, or never came out</td><td>the bookkeeping. Repeat the simulation by hand from Step 3. Then check that every update happens while the mutex is held, and go back to Step 4 question 4</td></tr>
           <tr><td>FAIL returned-early</td><td><code>array_get</code> on an empty array returned instead of waiting</td><td>Step 4 question 2</td></tr>
           <tr><td>FAIL wrong-item</td><td>the waiting get returned, but not with the item that was put</td><td>what you store into <code>*hostname</code></td></tr>
-          <tr><td>CPU_MS near 1000</td><td>the waiting thread spins instead of sleeping, and <code>no-busy-wait</code> fails</td><td>the note "Blocking, not polling" in Step 4</td></tr>
+          <tr><td>CPU_MS near 1000</td><td>the waiting thread is busy waiting and does not sleep, so <code>no-busy-wait</code> fails</td><td>the note "Blocking, not polling" in Step 4</td></tr>
           <tr><td>FAIL not-blocked</td><td>the 9th put into a full array returned</td><td>the "full" condition</td></tr>
           <tr><td>FAIL never-woke</td><td>a thread waiting in <code>array_get</code> or <code>array_put</code> was still asleep 2 seconds after the call that should have woken it</td><td>Step 4 questions 5 and 6, which cover a missing signal and the wrong condition variable</td></tr>
-          <tr><td>Alarm clock</td><td>a hang. Every scenario sets an alarm, and the program is killed after 20 seconds. In <code>make check</code>, this is a FAIL, not a stuck check. A mutex left locked shows up this way.</td><td>Step 4 question 6, and every path that returns from <code>array_put</code> or <code>array_get</code></td></tr>
+          <tr><td>Alarm clock</td><td>the program hung. Every scenario sets an alarm, which kills the program after 20 seconds, so that <code>make check</code> reports a FAIL and does not hang. One possible cause is a mutex that is never unlocked.</td><td>Step 4 question 6, and every path that returns from <code>array_put</code> or <code>array_get</code></td></tr>
           <tr><td>stress prints nothing</td><td>a put or a get returned non-zero, and the harness exited with status 9</td><td>the return values, and check with <code>echo $?</code></td></tr>
         </tbody>
       </table>
@@ -371,7 +371,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 6</div>
     <h2>make check, and reading a failure</h2>
-    <p class="ch-lede">The goal of this step is to run the same checks that grading runs, in a fresh VM. Therefore, a pass on your laptop is a pass in grading.</p>
+    <p class="ch-lede">The goal of this step is to run the same checks that grading runs, in a fresh VM. If a check passes on your laptop, it also passes in grading.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -379,12 +379,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, run the checks.</b></p>
           <div class="code"><span class="ln">make check LAB=03-concurrency</span></div>
-          <p>It boots a fresh VM, runs every check, and powers the VM off. This takes less than a minute.</p>
+          <p>This command boots a fresh VM, runs every check, and powers the VM off. This takes less than a minute.</p>
         </li>
         <li>
           <p><b>Read the result.</b></p>
-          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Checks that the released files already pass, such as <code>boot</code>, earn no points. However, you lose points if one of them fails.</p>
-          <p>If every check passes, the last line ends with <code>status=pass passes=15 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. Each other check points to one step on this page, as the table below shows.</p>
+          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Some checks, such as <code>boot</code>, already pass with the released files. They earn no points, but you lose points if one of them fails.</p>
+          <p>If every check passes, the last line ends with <code>status=pass passes=15 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, and <code>gcc</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. For every other check, the table below shows which step on this page to go back to.</p>
         </li>
       </ol>
     </div>
@@ -406,7 +406,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       </table>
     </div>
     <div class="prose">
-      <p>Note that <code>stress</code> runs only once in <code>make check</code>. Therefore, a pass here does not replace the 20 runs of Step 5. Note also that <code>report-present</code> passes as soon as <code>report.md</code> is not empty, and the file already holds the three questions. Therefore, this check passing does not mean your report is done.</p>
+      <p><code>make check</code> runs <code>stress</code> only once, so you still need the 20 runs of Step 5. The check <code>report-present</code> passes as soon as <code>report.md</code> is not empty. The released file already has the three questions in it, so this check passes even if you have not written any answer.</p>
     </div>
   </div>
 </section>
@@ -415,22 +415,22 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 7</div>
     <h2>The report</h2>
-    <p class="ch-lede">The goal of this step is to answer the three questions that <code>submit/report.md</code> already holds. Each one asks you to argue from your own numbers and observations. Each item below tells you how to investigate, not what the answer is.</p>
+    <p class="ch-lede">The goal of this step is to answer the three questions in <code>submit/report.md</code>. In each answer, use your own numbers and observations as evidence. Each item below tells you how to find the answer, but it does not give the answer.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>Question 1. "Your three racy COUNTs (paste them). Why do they differ from run to run? Name the three machine steps hiding inside <code>counter++</code> and show, with a two-thread interleaving, exactly where an increment gets lost."</b></p>
-          <p>Paste the counts from Step 1, item 3. For the machine steps, use <a href="../lectures/08-synchronization.html#s2-2">Lecture 08 §2.2</a> and <a href="../recitations/r05-real-schedulers.html#c">Recitation 05 Part 3</a>, which take <code>counter++</code> apart into load, add, and store. Then draw a timeline with one column per thread, which ends with one increment lost. The widget in Lecture 08 §2.2 lets you try such interleavings.</p>
+          <p>Paste the counts from Step 1, item 3. For the machine steps, use <a href="../lectures/08-synchronization.html#s2-2">Lecture 08 §2.2</a> and <a href="../recitations/r05-real-schedulers.html#c">Recitation 05 Part 3</a>, which split <code>counter++</code> into load, add, and store. Then draw a timeline with one column for each thread, in which one increment is lost at the end. You can try such interleavings in the widget in Lecture 08 §2.2.</p>
         </li>
         <li>
           <p><b>Question 2. "What did <code>ls /proc/&lt;pid&gt;/task/</code> and <code>Threads:</code> show while race ran? In Lab01 terms, what do the four workers share that four <em>processes</em> would not, and what does each still own privately?"</b></p>
-          <p>Use your notes from Step 2. The fd lists show what the tasks share. For memory and for what each thread owns, use <a href="../lectures/05-thread.html#s0-1">Lecture 05 §0.1</a> and its Fig. 0.1. Then compare with Lab01, where after <code>fork</code> the parent could not see the child's change to a variable.</p>
+          <p>Use your notes from Step 2. The fd lists show what the tasks share. For memory, and for what each thread has of its own, use <a href="../lectures/05-thread.html#s0-1">Lecture 05 §0.1</a> and its Fig. 0.1. Then compare this with Lab01, where the child changed a variable after <code>fork</code> and the parent could not see the change.</p>
         </li>
         <li>
           <p><b>Question 3. "Why must <code>array_put</code>/<code>array_get</code> wait on a condition variable instead of looping until the state changes? One of the checks measured the CPU time your program used while its thread waited. Connect that number to your answer. And why does <code>pthread_cond_wait</code> sit inside a <code>while</code>, not an <code>if</code>?"</b></p>
-          <p>Quote your <code>CPU_MS</code> from Step 5, item 3, and compare it with the one second that the thread waited. <a href="../lectures/08-synchronization.html#s3-4">Lecture 08 §3.4</a> and <a href="../lectures/08-synchronization.html#s4-4">§4.4</a> explain what a busy-waiting thread costs. If you want a measured comparison, write a throwaway polling version outside <code>submit/</code>, and run <code>blocks-empty</code> on it. For <code>while</code> against <code>if</code>, use your answer to Step 4 question 4, and the scenario in <a href="../lectures/10-monitors.html#s1-3">Lecture 10 §1.3</a>.</p>
+          <p>Quote your <code>CPU_MS</code> from Step 5, item 3, and compare it with the one second that the thread waited. <a href="../lectures/08-synchronization.html#s3-4">Lecture 08 §3.4</a> and <a href="../lectures/08-synchronization.html#s4-4">§4.4</a> explain how much CPU time a busy-waiting thread wastes. If you want to measure the difference, write a second version that polls, keep it outside <code>submit/</code>, and run <code>blocks-empty</code> on it. To explain why it is a <code>while</code> and not an <code>if</code>, use your answer to Step 4 question 4, and the scenario in <a href="../lectures/10-monitors.html#s1-3">Lecture 10 §1.3</a>.</p>
         </li>
       </ol>
     </div>
@@ -449,7 +449,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, commit your four files, and push.</b></p>
           <div class="code"><span class="ln">git add labs/03-concurrency/submit/race.c labs/03-concurrency/submit/array.h \</span><span class="ln">        labs/03-concurrency/submit/array.c labs/03-concurrency/submit/report.md</span><span class="ln">git commit -m "Lab03"</span><span class="ln">git push</span></div>
-          <p>Add only these four files. The compiled programs stay in the VM's <code>/tmp</code>.</p>
+          <p>Add only these four files. Do not add the compiled programs, which are in the VM's <code>/tmp</code>.</p>
         </li>
         <li>
           <p><b>Open your repository on GitHub, and check the files.</b></p>

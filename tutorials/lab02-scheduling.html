@@ -43,12 +43,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <div class="hero" id="top">
   <div class="hero-inner">
     <div class="eyebrow"><span class="chip-t">tutorial</span> &nbsp;Basecamp 2 · Weeks 4–7 · due Sun Feb 14</div>
-    <h1>Make load, then <span class="accent">measure</span> the scheduler</h1>
-    <p class="lede">This page walks you through Lab02 step by step. In this lab, you watch the Linux scheduler share one CPU. You write a spinner that always wants the CPU, and an instrument, <code>fairshare.sh</code>, that measures how the scheduler divides one CPU between two spinners. Then you start a real-time spinner and see that a scheduling policy outranks every weight. This page and the header comment of each file in <code>labs/02-scheduling/submit/</code> are the specification for this lab.</p>
+    <h1>Measure how Linux <span class="accent">shares</span> one CPU</h1>
+    <p class="lede">This page guides you through Lab02 step by step. In this lab, you measure how the Linux scheduler shares one CPU between processes. You first write a spinner, which is a program that always wants the CPU. Then you write the script <code>fairshare.sh</code>, which measures how much CPU time each of two spinners gets. At the end, you start a real-time spinner and see that it runs before every normal process, whatever their weights are. This page and the header comment of each file in <code>labs/02-scheduling/submit/</code> are the specification for this lab.</p>
     <div class="steps-map">
-      <div><b>Step 0–2</b>Get the lab, spin.c, and watching preemption</div>
-      <div><b>Step 3–4</b>Build fairshare.sh, and check it against a known answer</div>
-      <div><b>Step 5</b>A real-time policy beats any weight</div>
+      <div><b>Step 0–2</b>Get the lab, write spin.c, and watch preemption</div>
+      <div><b>Step 3–4</b>Write fairshare.sh, and check it against a known answer</div>
+      <div><b>Step 5</b>Measure a real-time task against a normal task</div>
       <div><b>Step 6–8</b>make check, report, and submit</div>
     </div>
   </div>
@@ -61,8 +61,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     <a href="#s1"><span class="n">1</span>spin.c</a>
     <a href="#s2"><span class="n">2</span>Watch preemption</a>
     <a href="#s3"><span class="n">3</span>fairshare.sh</a>
-    <a href="#s4"><span class="n">4</span>Predict and trust</a>
-    <a href="#s5"><span class="n">5</span>Policy beats weight</a>
+    <a href="#s4"><span class="n">4</span>Predict and measure</a>
+    <a href="#s5"><span class="n">5</span>A real-time task</a>
     <a href="#s6"><span class="n">6</span>make check</a>
     <a href="#s7"><span class="n">7</span>The report</a>
     <a href="#s8"><span class="n">8</span>Submit</a>
@@ -75,8 +75,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <a href="#s1"><span class="n">1</span>spin.c</a>
         <a href="#s2"><span class="n">2</span>Watch preemption</a>
         <a href="#s3"><span class="n">3</span>fairshare.sh</a>
-        <a href="#s4"><span class="n">4</span>Predict and trust</a>
-        <a href="#s5"><span class="n">5</span>Policy beats weight</a>
+        <a href="#s4"><span class="n">4</span>Predict and measure</a>
+        <a href="#s5"><span class="n">5</span>A real-time task</a>
         <a href="#s6"><span class="n">6</span>make check</a>
         <a href="#s7"><span class="n">7</span>The report</a>
         <a href="#s8"><span class="n">8</span>Submit</a>
@@ -87,7 +87,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 0</div>
     <h2>Get the lab</h2>
-    <p class="ch-lede">Pull Lab02 into your repository, boot the VM with the Lab02 files, and learn the one rule that keeps every measurement in this lab honest.</p>
+    <p class="ch-lede">The goal of this step is to get the Lab02 files, boot the VM with them, and learn the one rule that you must follow to get correct measurements in this lab.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -95,14 +95,14 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, pull the new lab.</b></p>
           <div class="code"><span class="ln">git pull upstream main</span><span class="ln">git push</span><span class="ln">ls labs/02-scheduling/submit     <span class="c"># fairshare.sh  report.md  spin.c</span></span></div>
-          <p>Lab02 is released in the course repository, <code>upstream</code>. <code>git pull upstream main</code> copies it into your local repository, and <code>git push</code> copies it on to your private repository on GitHub. A release never touches your <code>submit/</code> directories, so your earlier work stays as it is.</p>
-          <p>In this lab, you edit the three files below.</p>
+          <p>We release Lab02 in the course repository, which is <code>upstream</code>. The command <code>git pull upstream main</code> copies it into the repository on your laptop, and <code>git push</code> then copies it to your private repository on GitHub. Your earlier work does not change, because a release never changes your <code>submit/</code> directories.</p>
+          <p>You will edit these three files in this lab.</p>
           <div class="table-wrap">
             <table class="t">
               <thead><tr><th>file</th><th>what it is</th><th>step</th></tr></thead>
               <tbody>
-                <tr><td>spin.c</td><td>Part 1, a program that burns one CPU (C)</td><td>Step 1</td></tr>
-                <tr><td>fairshare.sh</td><td>Part 2, the instrument that measures CPU shares (shell)</td><td>Step 3</td></tr>
+                <tr><td>spin.c</td><td>Part 1, a program that uses one CPU all the time (C)</td><td>Step 1</td></tr>
+                <tr><td>fairshare.sh</td><td>Part 2, a script that measures CPU shares (shell)</td><td>Step 3</td></tr>
                 <tr><td>report.md</td><td>three questions that you answer with your own numbers</td><td>Step 7</td></tr>
               </tbody>
             </table>
@@ -111,51 +111,51 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Boot the VM, and share the Lab02 <code>submit/</code> directory with it.</b></p>
           <div class="code"><span class="ln">SHARE=$PWD/labs/02-scheduling/submit env/run.sh</span></div>
-          <p>Run it from the repository root. The VM now sees <code>labs/02-scheduling/submit</code> at <code>/share</code>.</p>
+          <p>Run this command from the repository root. In the VM, the files of <code>labs/02-scheduling/submit</code> are now in <code>/share</code>.</p>
         </li>
         <li>
           <p><b>In the VM, count the CPUs.</b></p>
           <div class="code"><span class="ln">nproc                     <span class="c"># 2</span></span></div>
-          <p>The VM has two CPUs, numbered 0 and 1. Every experiment in this lab runs its spinners on <strong>CPU 0 only</strong>, with <code>taskset -c 0</code>. This is called <span class="ref" data-sec="L07 §5.2" data-title="Hard affinity" data-href="../lectures/07-more-scheduling.html#s5-2">pinning<span class="ref-body">A process can name the set of CPUs it may run on. This is hard affinity. <code>taskset -c 0</code> pins a program to CPU 0, so the scheduler never moves it to another CPU.</span></span>. As a result, two spinners must share CPU 0, and the scheduler has to decide between them. CPU 1 stays free for your shell, so the VM stays responsive while the spinners fight.</p>
+          <p>The VM has two CPUs, numbered 0 and 1. Every experiment in this lab runs its spinners on <strong>CPU 0 only</strong>, with <code>taskset -c 0</code>. Choosing the CPU for a program in this way is called <span class="ref" data-sec="L07 §5.2" data-title="Hard affinity" data-href="../lectures/07-more-scheduling.html#s5-2">pinning<span class="ref-body">A process can tell the OS on which CPUs it may run. This is called hard affinity. <code>taskset -c 0</code> pins a program to CPU 0, so the scheduler never moves it to another CPU.</span></span>. When two spinners are pinned to CPU 0, they have to share it, and the scheduler has to decide which one runs. CPU 1 stays free, so your shell still reacts quickly while the spinners run.</p>
         </li>
       </ol>
-      <p>Lab02 opens before Lecture 07, which explains how Linux shares the CPU. Therefore, a new idea is underlined with a dashed line where you first need it. Click it for a short explanation and a link to the lecture section.</p>
+      <p>Lecture 07 explains how Linux shares the CPU, but Lab02 opens before that lecture. To help you start early, each new term is underlined with a dashed line where you first need it. Click the term to see a short explanation and a link to the lecture section.</p>
     </div>
-    <div class="note note-warn"><span class="note-tag">The one rule</span><p>A spinner never stops on its own. Before every new experiment, make sure that no spinner is left over from the last one. In your shell, <code>jobs</code> lists the background programs you started, and it must print nothing. A leftover spinner on CPU 0 takes part of the CPU and silently changes every number you measure.</p></div>
+    <div class="note note-warn"><span class="note-tag">The one rule</span><p>Before every new experiment, make sure that no spinner from the last one is still running. A spinner never stops by itself. If an old one is still on CPU 0, it uses part of the CPU, and all your numbers are wrong without any error message. To check this, run <code>jobs</code> in your shell. It lists the background programs you started, and it must print nothing.</p></div>
   </div>
 </section>
 
 <section class="chapter" id="s1">
   <div class="ch-head">
     <div class="ch-no">Step 1</div>
-    <h2>spin.c, burning one CPU</h2>
-    <p class="ch-lede">The goal of this step is to make load, namely a process that always wants the CPU. spin.c runs in user space forever and never sleeps. Every later experiment uses it to force the scheduler to make decisions.</p>
+    <h2>spin.c, keep one CPU busy</h2>
+    <p class="ch-lede">The goal of this step is to write a program that always wants the CPU. spin.c runs in user space forever and never sleeps. You need it in all later experiments, because the scheduler has to choose only when more than one process wants the same CPU.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>spin.c</code>, and write the loop.</b></p>
-          <p>The program is a loop and nothing else. Watch out for the optimizer. A loop that never ends stays in the program. However, at <code>-O2</code>, the compiler may delete a loop that ends and has no visible effect, such as a loop that only counts to a large number. The program then exits at once. The hint in the header names the keyword that makes every access to a variable count as visible.</p>
+          <p>The program contains only a loop, but you have to be careful with compiler optimization. A loop that never ends stays in the program. However, if a loop ends and has no visible effect, such as a loop that only counts to a large number, the compiler may delete it at <code>-O2</code>. Your program then exits at once. The hint in the header gives a keyword for this problem. With this keyword, the compiler treats every access to a variable as a visible effect.</p>
         </li>
         <li>
           <p><b>In the VM, compile spin.c, and start it on CPU 0 in the background.</b></p>
           <div class="code"><span class="ln">cd /share</span><span class="ln">gcc -Wall -Werror -O2 -o /tmp/spin spin.c</span><span class="ln">taskset -c 0 /tmp/spin &amp;</span><span class="ln hl">[1] 187</span></div>
-          <p>The shell prints the job number, <code>[1]</code>, and the PID. <a href="https://man7.org/linux/man-pages/man1/taskset.1.html" target="_blank" rel="noopener">taskset</a> sets the CPU and then execs <code>/tmp/spin</code>, so the PID belongs to the spinner itself. The shell keeps that PID in <code>$!</code>.</p>
+          <p>The shell prints the job number, <code>[1]</code>, and the PID. This PID is the PID of the spinner, because <a href="https://man7.org/linux/man-pages/man1/taskset.1.html" target="_blank" rel="noopener">taskset</a> first sets the CPU and then calls exec to run <code>/tmp/spin</code> in the same process. The shell keeps this PID in <code>$!</code>.</p>
         </li>
         <li>
           <p><b>Read the spinner's state and user time, wait 5 seconds, and read them again.</b></p>
           <div class="code"><span class="ln">awk '{print $3, $14}' /proc/$!/stat</span><span class="ln hl">R 101</span><span class="ln">sleep 5</span><span class="ln">awk '{print $3, $14}' /proc/$!/stat</span><span class="ln hl">R 596</span></div>
-          <p>Field 3 of the stat file is the state, and field 14 is the user time, utime. The state is <code>R</code>, because the spinner never waits for anything. utime counts user-mode CPU time in hundredths of a second. Therefore, a spinner that owns a CPU for 5 seconds gains about 500. fairshare.sh in Step 3 makes exactly this measurement. <a href="https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html" target="_blank" rel="noopener">proc_pid_stat(5)</a> lists every field.</p>
+          <p>Field 3 of the stat file is the state. It is <code>R</code>, because the spinner never waits for anything. Field 14 is the user time, utime, which is the CPU time the process has used in user mode, in hundredths of a second. If a spinner has a CPU for itself for 5 seconds, its utime therefore grows by about 500. In Step 3, fairshare.sh measures utime in the same way. <a href="https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html" target="_blank" rel="noopener">proc_pid_stat(5)</a> lists every field.</p>
         </li>
         <li>
           <p><b>Stop the spinner, and check that nothing is left.</b></p>
           <div class="code"><span class="ln">kill %1</span><span class="ln">jobs                      <span class="c"># prints nothing once it is gone</span></span></div>
-          <p><code>%1</code> names job 1, so you do not need to type the PID.</p>
+          <p><code>%1</code> means job 1, so you do not need to type the PID.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>The growth is near 0.</b> The loop is not running. Either the optimizer deleted it and the program exited, or the program sleeps. <b><code>/proc/…/stat</code> does not exist.</b> The program has already exited, which is the same problem. <code>make check</code> demands a growth of at least 300, that is 3 s of CPU, in 5 s, and state <code>R</code>.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>The growth is near 0.</b> The loop is not running. Either the compiler deleted it and the program exited, or your program sleeps. <b><code>/proc/…/stat</code> does not exist.</b> The program has already exited, which has the same cause. To pass <code>make check</code>, utime has to grow by at least 300, which is 3 s of CPU time, in 5 s, and the state has to be <code>R</code>.</p></div>
   </div>
 </section>
 
@@ -163,7 +163,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 2</div>
     <h2>Two spinners on one CPU, watching preemption</h2>
-    <p class="ch-lede">The goal of this step is to watch the scheduler share one CPU between two processes, and to see the numbers it keeps to do so. There is no code in this step. Write down every value, because the report needs them.</p>
+    <p class="ch-lede">The goal of this step is to see how the scheduler shares one CPU between two processes, and to read the numbers that the kernel keeps about them. You do not write code in this step, but write down every value, because you need them for the report.</p>
   </div>
   <div class="sec">
     <div class="two-up" style="align-items: start;">
@@ -177,17 +177,17 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Read the state of each spinner.</b></p>
           <div class="code"><span class="ln">awk '{print $3}' /proc/&lt;pid&gt;/stat</span></div>
-          <p>Both show <code>R</code>, although only one of them can run on CPU 0 at a time. <span class="ref" data-sec="L03 §3.1" data-title="Process states" data-href="../lectures/03-process.html#s3-1">State R<span class="ref-body">Linux shows a process state as a letter. As the R03 cheat sheet says, <code>R</code> means running or ready, namely waiting only for a CPU. A process that waits for an event, such as a timer, is in state <code>S</code>.</span></span> covers both.</p>
+          <p>Both show <code>R</code>, although only one of them can run on CPU 0 at a time. The reason is that <span class="ref" data-sec="L03 §3.1" data-title="Process states" data-href="../lectures/03-process.html#s3-1">state R<span class="ref-body">Linux shows a process state as a letter. As the R03 cheat sheet says, <code>R</code> means running or ready. A ready process could run, but it is waiting for a CPU. A process that waits for an event, such as a timer, is in state <code>S</code>.</span></span> includes both running and ready processes.</p>
         </li>
         <li>
           <p><b>Read how often each spinner was forced off the CPU. Read it again a few seconds later.</b></p>
           <div class="code"><span class="ln">grep nr_involuntary /proc/&lt;pid&gt;/sched</span></div>
-          <p>A spinner never gives up the CPU by itself. Therefore, every switch away from it is involuntary, and the count keeps growing while both spinners run. This is <span class="ref" data-sec="L06 §0.3" data-title="Preemption" data-href="../lectures/06-scheduling.html#s0-3">preemption<span class="ref-body">A preemptive scheduler may take the CPU away from a running process and give it to another ready process. Linux is preemptive.</span></span>. Two processes share one CPU, and neither starves.</p>
+          <p>A spinner never gives up the CPU by itself, so the scheduler has to take the CPU away from it to let the other spinner run. The kernel counts this as an involuntary switch, and the count keeps growing while both spinners run. This is called <span class="ref" data-sec="L06 §0.3" data-title="Preemption" data-href="../lectures/06-scheduling.html#s0-3">preemption<span class="ref-body">A preemptive scheduler may take the CPU away from a running process and give it to another ready process. Linux is preemptive.</span></span>. Because of preemption, both processes get CPU time and neither of them starves.</p>
         </li>
         <li>
           <p><b>Read the virtual run time of both spinners. Read both again a few seconds later.</b></p>
           <div class="code"><span class="ln">grep se.vruntime /proc/&lt;pid&gt;/sched</span></div>
-          <p>The <span class="ref" data-sec="L07 §3.3" data-title="Virtual run time" data-href="../lectures/07-more-scheduling.html#s3-3">vruntime<span class="ref-body">The scheduler keeps a virtual run time, vruntime, for every task. It grows while the task runs, and it grows more slowly for a heavier task. CFS always runs the task with the smallest vruntime.</span></span> is in milliseconds. Compare how the two values move relative to each other.</p>
+          <p>The <span class="ref" data-sec="L07 §3.3" data-title="Virtual run time" data-href="../lectures/07-more-scheduling.html#s3-3">vruntime<span class="ref-body">The Linux scheduler, CFS, keeps a number called the virtual run time, or vruntime, for every task. It grows while the task runs, and it grows more slowly for a task with a larger weight. CFS always runs the task with the smallest vruntime.</span></span> is in milliseconds. Compare how much the two values have grown.</p>
         </li>
         <li>
           <p><b>Stop both spinners.</b></p>
@@ -196,35 +196,35 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>Start a nice 0 spinner and a nice 10 spinner on CPU 0.</b></p>
           <div class="code"><span class="ln">taskset -c 0 /tmp/spin &amp;</span><span class="ln">taskset -c 0 nice -n 10 /tmp/spin &amp;</span><span class="ln">jobs -l</span></div>
-          <p><a href="https://man7.org/linux/man-pages/man1/nice.1.html" target="_blank" rel="noopener">nice</a> <code>-n 10</code> sets the <span class="ref" data-sec="L07 §2.1" data-title="nice" data-href="../lectures/07-more-scheduling.html#s2-1">nice value<span class="ref-body">A normal task's priority comes from its nice value, from −20 to +19. A lower value means a higher priority. A process at nice +10 is "nicer" to the others, so it gets less of the CPU.</span></span> to 10 and then execs the spinner, as taskset does. The first spinner keeps the default, nice 0. The scheduler turns each nice value into a <span class="ref" data-sec="L07 §3.4" data-title="Priorities are weights" data-href="../lectures/07-more-scheduling.html#s3-4">weight<span class="ref-body">Each nice value maps to a weight. Nice 0 is 1024, and each nice step changes the weight by a factor of about 1.25. Over time, each task gets the CPU in proportion to its weight divided by the sum of all weights.</span></span>.</p>
+          <p><a href="https://man7.org/linux/man-pages/man1/nice.1.html" target="_blank" rel="noopener">nice</a> <code>-n 10</code> starts a program with a different <span class="ref" data-sec="L07 §2.1" data-title="nice" data-href="../lectures/07-more-scheduling.html#s2-1">nice value<span class="ref-body">The nice value is a number from −20 to +19 that sets the priority of a normal task. A lower value means a higher priority. A process at nice +10 is "nicer" to the others, so it gets less of the CPU.</span></span>, which is 10 here. Like taskset, it sets the value first and then calls exec to run the spinner. The first spinner keeps the default value, which is nice 0. The scheduler turns each nice value into a <span class="ref" data-sec="L07 §3.4" data-title="Priorities are weights" data-href="../lectures/07-more-scheduling.html#s3-4">weight<span class="ref-body">Each nice value has a weight. The weight of nice 0 is 1024, and each nice step changes the weight by a factor of about 1.25. Over time, the share of the CPU that a task gets is its weight divided by the sum of all weights.</span></span>.</p>
         </li>
         <li>
           <p><b>Read the vruntime and the utime of both spinners, wait 10 seconds, and read them again.</b></p>
           <div class="code"><span class="ln">grep se.vruntime /proc/&lt;A&gt;/sched /proc/&lt;B&gt;/sched</span><span class="ln">awk '{print $14}' /proc/&lt;A&gt;/stat /proc/&lt;B&gt;/stat</span><span class="ln">sleep 10</span><span class="ln">grep se.vruntime /proc/&lt;A&gt;/sched /proc/&lt;B&gt;/sched</span><span class="ln">awk '{print $14}' /proc/&lt;A&gt;/stat /proc/&lt;B&gt;/stat</span></div>
-          <p>Here <code>&lt;A&gt;</code> is the PID of the nice 0 spinner and <code>&lt;B&gt;</code> the PID of the nice 10 spinner. Given two files, grep puts the file name in front of each line, and awk prints one line per file, A first. Write down how much each of the four values grew, because report question 2 asks you to explain them.</p>
+          <p>Here <code>&lt;A&gt;</code> is the PID of the nice 0 spinner, and <code>&lt;B&gt;</code> is the PID of the nice 10 spinner. When you give two files to grep, it prints the file name in front of each line. awk prints one line per file, and the first line is for A. Write down how much each of the four values grew, because you have to explain them in report question 2.</p>
         </li>
         <li>
           <p><b>Stop both spinners.</b></p>
           <div class="code"><span class="ln">kill %1 %2</span><span class="ln">jobs           <span class="c"># empty</span></span></div>
         </li>
       </ol>
-      <p><code>make check</code> repeats the experiment of items 1 to 3. It requires at least 5 involuntary switches in 5 seconds.</p>
+      <p><code>make check</code> does the experiment of items 1 to 3 again. To pass, there must be at least 5 involuntary switches in 5 seconds.</p>
     </div>
     <div>
     <figure class="fig">
       <div class="code"><span class="ln"><span class="c"># item 1</span></span><span class="ln">jobs -l</span><span class="ln hl">[1]- 171 Running  taskset -c 0 /tmp/spin &amp;</span><span class="ln hl">[2]+ 172 Running  taskset -c 0 /tmp/spin &amp;</span><span class="ln"> </span><span class="ln"><span class="c"># items 3 and 4 for PID 171, then 3 s later</span></span><span class="ln">grep -E 'nr_inv|se.vrun' /proc/171/sched</span><span class="ln hl">se.vruntime              :    3149.985554</span><span class="ln hl">nr_involuntary_switches  :            398</span><span class="ln"> </span><span class="ln hl">se.vruntime              :    4639.410547</span><span class="ln hl">nr_involuntary_switches  :            991</span></div>
-      <figcaption><span class="fno">Fig. 2.1</span>Sample output in the VM. Your PIDs and numbers differ. In 3 seconds, the spinner was preempted about 590 times. Its vruntime grew by about 1489 ms, which is half of 3 seconds, because it ran only half of the time. The other spinner's values move the same way.</figcaption>
+      <figcaption><span class="fno">Fig. 2.1</span>Sample output in the VM. Your PIDs and numbers will be different. In 3 seconds, the spinner was preempted about 590 times. Its vruntime grew by about 1489 ms, which is half of 3 seconds, because it ran only half of the time. The values of the other spinner grow in the same way.</figcaption>
     </figure>
     <figure class="fig">
       <div class="code"><span class="ln"><span class="c"># items 6 and 7</span></span><span class="ln">jobs -l</span><span class="ln hl">[1]- 194 Running  taskset -c 0 /tmp/spin &amp;</span><span class="ln hl">[2]+ 195 Running  taskset -c 0 nice -n 10 /tmp/spin &amp;</span><span class="ln">grep se.vruntime /proc/194/sched /proc/195/sched</span><span class="ln hl">/proc/194/sched:se.vruntime   :    7377.214539</span><span class="ln hl">/proc/195/sched:se.vruntime   :    7382.185965</span><span class="ln">awk '{print $14}' /proc/194/stat /proc/195/stat</span><span class="ln hl">273</span><span class="ln hl">29</span><span class="ln">sleep 10</span><span class="ln">grep se.vruntime /proc/194/sched /proc/195/sched</span><span class="ln hl">/proc/194/sched:se.vruntime   :   16423.826524</span><span class="ln hl">/proc/195/sched:se.vruntime   :   16441.839240</span><span class="ln">awk '{print $14}' /proc/194/stat /proc/195/stat</span><span class="ln hl">1177</span><span class="ln hl">125</span></div>
-      <figcaption><span class="fno">Fig. 2.2</span>Sample output in the VM. Your PIDs and numbers differ. PID 194 is the nice 0 spinner and PID 195 the nice 10 spinner.</figcaption>
+      <figcaption><span class="fno">Fig. 2.2</span>Sample output in the VM. Your PIDs and numbers will be different. PID 194 is the nice 0 spinner, and PID 195 is the nice 10 spinner.</figcaption>
     </figure>
     </div>
     </div>
     <details class="fold"><summary>Look deeper (ungraded). Watch every switch the scheduler makes.</summary><div class="prose">
       <p>The kernel can record every context switch it makes, with a timestamp in microseconds. Start two spinners on CPU 0 as in item 1, and run the commands below.</p>
       <div class="code"><span class="ln">trace-cmd record -e sched_switch -o /tmp/trace.dat -- sleep 1</span><span class="ln">trace-cmd report -i /tmp/trace.dat | grep spin | head</span><span class="ln hl">spin-169 [000] 5.775576: sched_switch: spin:169 [120] R ==&gt; spin:168 [120]</span><span class="ln">kill %1 %2</span></div>
-      <p>Each line is one switch on CPU <code>[000]</code>. The task on the left of <code>==&gt;</code> leaves the CPU, and the task on the right gets it. The <code>R</code> means the leaving task was still ready to run, so the switch was a preemption. The <code>[120]</code> is the priority, 120 + nice. The <code>-o /tmp/trace.dat</code> keeps the trace file out of <code>/share</code>. Nothing in <code>make check</code> or the report depends on this fold.</p>
+      <p>Each line is one switch on CPU <code>[000]</code>. The task on the left of <code>==&gt;</code> stops running, and the task on the right gets the CPU. The <code>R</code> means that the task on the left could still run when it lost the CPU, so the switch was a preemption. The <code>[120]</code> is the priority, which is 120 + nice. The option <code>-o /tmp/trace.dat</code> keeps the trace file out of <code>/share</code>. You do not need this part for <code>make check</code> or the report.</p>
     </div></details>
   </div>
 </section>
@@ -232,66 +232,66 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
 <section class="chapter" id="s3">
   <div class="ch-head">
     <div class="ch-no">Step 3</div>
-    <h2>fairshare.sh, building the instrument</h2>
-    <p class="ch-lede">The goal of this step is to build an instrument that measures how the scheduler divides one CPU between two tasks with different nice values. <code>fairshare.sh &lt;niceA&gt; &lt;niceB&gt; &lt;seconds&gt;</code> prints exactly one line, <code>A=&lt;n&gt; B=&lt;n&gt; RATIO=&lt;A/B, two decimals&gt;</code>. The two numbers are each spinner's utime <em>growth</em> during the window.</p>
+    <h2>fairshare.sh, measure CPU shares</h2>
+    <p class="ch-lede">The goal of this step is to write a script that measures how the scheduler divides one CPU between two tasks with different nice values. The command <code>fairshare.sh &lt;niceA&gt; &lt;niceB&gt; &lt;seconds&gt;</code> prints exactly one line, <code>A=&lt;n&gt; B=&lt;n&gt; RATIO=&lt;A/B, two decimals&gt;</code>. Here A and B show how much the utime of each spinner <em>grew</em> during the given number of seconds, which we call the window.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>On your laptop, read the header of <code>fairshare.sh</code>.</b></p>
-          <p>It gives the exact output format and the start command. It also gives the one rule. The script reads only <code>/proc</code>, so the words <code>top</code> and <code>ps</code> must not appear in it outside comments.</p>
+          <p>The header describes the exact output format and the command that starts a spinner. There is also one rule. The script may read only <code>/proc</code>, so the words <code>top</code> and <code>ps</code> must not appear in it outside comments.</p>
         </li>
         <li>
           <p><b>Start the two spinners, and keep their PIDs.</b></p>
-          <p>Start spinner A at nice <code>$na</code> and spinner B at nice <code>$nb</code>, both on CPU 0 and both in the background, with the command in the header. As in Step 2, <code>nice</code> sets the nice value and then execs the next program. Therefore, <code>$!</code> is again the spinner's own PID. The checker sets <code>SPIN=/tmp/spin</code>, so start the binary through <code>$SPIN</code>.</p>
+          <p>Use the command in the header to start spinner A at nice <code>$na</code> and spinner B at nice <code>$nb</code>, both on CPU 0 and both in the background. As in Step 2, <code>nice</code> runs the spinner with exec in the same process, so <code>$!</code> is again the PID of the spinner itself. The checker sets <code>SPIN=/tmp/spin</code>, so use <code>$SPIN</code> as the path of the program.</p>
         </li>
         <li>
           <p><b>Arrange for both spinners to be killed when the script exits, right after you start them.</b></p>
-          <p>The header's hint, <code>trap '…' EXIT</code>, runs a command whenever the script exits, normally or with an error. Then test it. Run the script, let it finish, and check in the VM that no spinner is left.</p>
+          <p>The header gives a hint, <code>trap '…' EXIT</code>. It runs a command when the script exits, either normally or with an error. To test this part, run the script in the VM, let it finish, and check that no spinner is still running.</p>
           <div class="code"><span class="ln">bash /share/fairshare.sh 0 0 5</span><span class="ln">ps -C spin                <span class="c"># prints only its header line</span></span></div>
         </li>
         <li>
           <p><b>Wait 2 to 3 seconds, then read field 14 of each spinner's stat file.</b></p>
-          <p>The wait keeps the startup cost out of the measurement. For a test, print the two raw samples, and compare them with a <code>cat</code> of the same stat files.</p>
+          <p>Starting the spinners takes some time, and the wait keeps this time out of the measurement. To check your values, print both, and compare them with the output of <code>cat</code> on the same stat files.</p>
         </li>
         <li>
           <p><b>Sleep <code>$secs</code>, read both again, and compute each growth as "after minus before".</b></p>
         </li>
         <li>
           <p><b>Print the line, with the ratio to two decimals.</b></p>
-          <p>The shell does only integer arithmetic. However, awk computes with fractions, and its <code>printf</code> controls the number of decimals. The header shows how to pass the two growths into awk.</p>
+          <p>The shell can compute only with integers, so use awk for the ratio. awk can compute with fractions, and its <code>printf</code> lets you choose the number of decimals. The header shows how to pass the two growths to awk.</p>
         </li>
       </ol>
     </div>
-    <div class="note note-warn"><span class="note-tag">Format details the check enforces</span><p>A and B are whole numbers, and RATIO has exactly two digits after the point, so <code>9.30</code> is right and <code>9.3</code> is wrong. The checker reads only the last line of the output.</p></div>
+    <div class="note note-warn"><span class="note-tag">Format details the check enforces</span><p>A and B must be whole numbers, and RATIO must have exactly two digits after the point. For example, <code>9.30</code> is right and <code>9.3</code> is wrong. The checker reads only the last line of the output.</p></div>
   </div>
 </section>
 
 <section class="chapter" id="s4">
   <div class="ch-head">
     <div class="ch-no">Step 4</div>
-    <h2>Predict, measure, and decide whether to trust it</h2>
-    <p class="ch-lede">The goal of this step is to check your instrument against cases whose answer you know, before you trust it with one you do not know.</p>
+    <h2>Check fairshare.sh against predictions</h2>
+    <p class="ch-lede">The goal of this step is to check that fairshare.sh measures correctly. For each run, you first predict the ratio from the weights, and then compare it with the ratio that your script prints.</p>
   </div>
   <div class="sec">
     <div class="prose">
-      <p>Nice is not a polite suggestion. It selects a weight from the table in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>, and the scheduler divides the CPU in proportion to the weights. The weight for nice 0 is 1024, and for nice 10 it is 110. Each nice step is a factor of about 1.25.</p>
+      <p>To predict a ratio, you need the weight of each nice value, which you find in the table in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>. The scheduler divides the CPU in proportion to these weights, so a task with twice the weight gets twice the CPU time. The weight for nice 0 is 1024, and the weight for nice 10 is 110. Each nice step changes the weight by a factor of about 1.25.</p>
       <ol>
         <li>
           <p><b>Predict the ratio for two equal nice values. Then measure it.</b></p>
           <div class="code"><span class="ln">bash /share/fairshare.sh 0 0 10</span><span class="ln hl">A=498 B=498 RATIO=1.00</span></div>
-          <p>Equal weights give equal shares, so RATIO is near 1. Each spinner's utime grows by about 50 per second, half of CPU 0.</p>
+          <p>The two spinners have equal weights, so they get equal shares, and RATIO is near 1. The utime of each spinner grows by about 50 per second, because each one gets half of CPU 0.</p>
         </li>
         <li>
           <p><b>Predict the ratio for nice 0 against nice 10. Then measure it.</b></p>
           <div class="code"><span class="ln">bash /share/fairshare.sh 0 10 15</span></div>
-          <p>The prediction is the ratio of the two weights, 1024 / 110 ≈ 9.3. Write your measured ratio down, because report question 1 asks for it.</p>
+          <p>The prediction is the ratio of the two weights, which is 1024 / 110 ≈ 9.3. Write down the ratio you measured, because you need it for report question 1.</p>
         </li>
         <li>
           <p><b>Predict the ratio for nice 0 against nice 5, and for nice 10 against nice 15. Then measure both.</b></p>
           <div class="code"><span class="ln">bash /share/fairshare.sh 0 5 15</span><span class="ln">bash /share/fairshare.sh 10 15 15</span></div>
-          <p>Predict each ratio from the weight table in L07 §3.4 before you run it. The table does not list nice 15, so start from nice 10 and apply the factor of about 1.25 per step. These runs are not checked, but report question 1 asks for both predictions and both measurements.</p>
+          <p>Predict each ratio from the weight table in L07 §3.4 before you run it. The table does not list nice 15, so start from the weight of nice 10 and apply the factor of about 1.25 for each step. The checks do not test these two runs, but you need both predictions and both measurements for report question 1.</p>
         </li>
       </ol>
     </div>
@@ -304,39 +304,39 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         </tbody>
       </table>
     </div>
-    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>RATIO near 1 for nice 0 against nice 10.</b> The two spinners are not competing. Either they are not both on CPU 0, or the nice value never reached the spinner. Check with <code>taskset -p &lt;pid&gt;</code>, which prints the affinity mask 1 for CPU 0, and with field 19 of each stat file, which is the nice value. <b>RATIO wildly off, or a division error.</b> A sample came from the wrong PID, or it was empty. Print the four raw samples. <b>Results drift between runs.</b> Look for a leftover spinner from an earlier run.</p></div>
+    <div class="note note-warn"><span class="note-tag">What the symptom tells you</span><p><b>RATIO near 1 for nice 0 against nice 10.</b> Either the two spinners are not both on CPU 0, or the spinner did not get the nice value. To check the CPU, run <code>taskset -p &lt;pid&gt;</code>, which prints the affinity mask 1 for CPU 0. To check the nice value, read field 19 of each stat file. <b>RATIO is far from the prediction, or you get a division error.</b> One of the values was read from the wrong PID, or it was empty. Print the four values you read to find out which one. <b>The results change a lot between runs.</b> Check whether a spinner from an earlier run is still running.</p></div>
   </div>
 </section>
 
 <section class="chapter" id="s5">
   <div class="ch-head">
     <div class="ch-no">Step 5</div>
-    <h2>Policy beats weight</h2>
-    <p class="ch-lede">The goal of this step is to see that a real-time scheduling policy outranks every weight. You measure by hand, and there is no code to submit. Write down the numbers, because report question 3 asks for them.</p>
+    <h2>A real-time task against a normal task</h2>
+    <p class="ch-lede">The goal of this step is to see that the scheduler runs a real-time task before every normal task, whatever weight the normal task has. You measure this by hand, and you do not submit code for it. Write down the numbers, because you need them for report question 3.</p>
   </div>
   <div class="sec">
-    <div class="prose"><p>Weights share the CPU. However, <strong>policies rank</strong> tasks. A <span class="ref" data-sec="L07 §4.3" data-title="Real-time classes in Linux" data-href="../lectures/07-more-scheduling.html#s4-3"><code>SCHED_FIFO</code><span class="ref-body"><code>SCHED_FIFO</code> is a real-time policy, first-come first-served. Real-time tasks use the priorities 0 to 99, and every real-time task outranks every normal task.</span></span> task outranks every normal task.</p></div>
+    <div class="prose"><p>Weights decide only how normal tasks share the CPU with each other. Before the scheduler uses the weights, it looks at the <strong>policy</strong> of each task. A <span class="ref" data-sec="L07 §4.3" data-title="Real-time classes in Linux" data-href="../lectures/07-more-scheduling.html#s4-3"><code>SCHED_FIFO</code><span class="ref-body"><code>SCHED_FIFO</code> is a real-time policy that works first-come first-served. Real-time tasks use the priorities 0 to 99, and every real-time task has a higher priority than every normal task.</span></span> task has a higher priority than every normal task.</p></div>
     <div class="two-up" style="align-items: start;">
     <div class="prose">
       <ol>
         <li>
           <p><b>In the VM, pin your shell to CPU 1.</b></p>
           <div class="code"><span class="ln">taskset -pc 1 $$</span></div>
-          <p><code>$$</code> is the PID of your shell. <code>taskset -p</code> changes the CPUs of a process that is already running, and <code>-c 1</code> names CPU 1. This is the hard affinity of <a href="../lectures/07-more-scheduling.html#s5-2">L07 §5.2</a> again, now for your shell. From here on, the shell and every command you type run only on CPU 1, so they never wait behind a spinner on CPU 0. A program that you start with <code>taskset -c 0</code> still runs on CPU 0. The pinning lasts until you leave this shell.</p>
+          <p><code>$$</code> is the PID of your shell. <code>taskset -p</code> sets the allowed CPUs of a process that is already running, and <code>-c 1</code> means CPU 1. This is again the hard affinity of <a href="../lectures/07-more-scheduling.html#s5-2">L07 §5.2</a>, but now you use it for your shell. After this command, the shell and every command you type run only on CPU 1, so they never have to wait for a spinner on CPU 0. A program that you start with <code>taskset -c 0</code> still runs on CPU 0. Your shell stays pinned until you leave it.</p>
         </li>
         <li>
-          <p><b>Predict first.</b></p>
-          <p>A real-time spinner and a normal spinner share CPU 0. From <a href="../lectures/07-more-scheduling.html#s4-3">L07 §4.3</a>, what share of CPU 0 should the normal one get? Write your prediction down.</p>
+          <p><b>Predict the result.</b></p>
+          <p>Suppose that a real-time spinner and a normal spinner are both on CPU 0. Based on <a href="../lectures/07-more-scheduling.html#s4-3">L07 §4.3</a>, what share of CPU 0 should the normal one get? Write your prediction down.</p>
         </li>
         <li>
           <p><b>Start a normal spinner, and then a real-time spinner, both on CPU 0.</b></p>
           <div class="code"><span class="ln">taskset -c 0 /tmp/spin &amp;</span><span class="ln">taskset -c 0 chrt -f 50 /tmp/spin &amp;</span><span class="ln">jobs -l</span></div>
-          <p><a href="https://man7.org/linux/man-pages/man1/chrt.1.html" target="_blank" rel="noopener">chrt</a> <code>-f 50</code> makes the spinner a <code>SCHED_FIFO</code> real-time task. The first spinner stays a normal task. Job 1 is the normal spinner, and job 2 is the real-time one.</p>
+          <p><a href="https://man7.org/linux/man-pages/man1/chrt.1.html" target="_blank" rel="noopener">chrt</a> <code>-f 50</code> makes the spinner a <code>SCHED_FIFO</code> real-time task. The first spinner is a normal task, because you started it without chrt. Therefore, job 1 is the normal spinner, and job 2 is the real-time one.</p>
         </li>
         <li>
           <p><b>Read the utime of both spinners, wait 5 seconds, and read it again.</b></p>
           <div class="code"><span class="ln">awk '{print $14}' /proc/&lt;N&gt;/stat /proc/&lt;F&gt;/stat</span><span class="ln">sleep 5</span><span class="ln">awk '{print $14}' /proc/&lt;N&gt;/stat /proc/&lt;F&gt;/stat</span></div>
-          <p>Here <code>&lt;N&gt;</code> is the PID of the normal spinner and <code>&lt;F&gt;</code> the PID of the real-time one. The first line of each pair is the normal spinner, and the second is the real-time one. Compute each growth. The real-time spinner gains about 500, all of CPU 0. The normal spinner gains about 0, as L07 §4.3 predicts. Notice that your shell kept working the whole time.</p>
+          <p>Here <code>&lt;N&gt;</code> is the PID of the normal spinner, and <code>&lt;F&gt;</code> is the PID of the real-time one. Each awk command prints two lines, first for the normal spinner and then for the real-time one. Compute how much each value grew. The utime of the real-time spinner grows by about 500, which means that it used all of CPU 0. The utime of the normal spinner grows by about 0, as L07 §4.3 predicts. Your shell kept working during the whole experiment, and you will explain why in the report.</p>
         </li>
         <li>
           <p><b>Stop both spinners at once.</b></p>
@@ -346,15 +346,15 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
     </div>
     <figure class="fig">
       <div class="code"><span class="ln"><span class="c"># items 1, 3 and 4</span></span><span class="ln">taskset -pc 1 $$</span><span class="ln hl">pid 149's current affinity list: 0,1</span><span class="ln hl">pid 149's new affinity list: 1</span><span class="ln">jobs -l</span><span class="ln hl">[1]- 230 Running  taskset -c 0 /tmp/spin &amp;</span><span class="ln hl">[2]+ 231 Running  taskset -c 0 chrt -f 50 /tmp/spin &amp;</span><span class="ln">awk '{print $14}' /proc/230/stat /proc/231/stat</span><span class="ln hl">1</span><span class="ln hl">101</span><span class="ln">sleep 5</span><span class="ln">awk '{print $14}' /proc/230/stat /proc/231/stat</span><span class="ln hl">1</span><span class="ln hl">602</span></div>
-      <figcaption><span class="fno">Fig. 5.1</span>Sample output in the VM. Your PIDs and numbers differ. PID 230 is the normal spinner and PID 231 the real-time one.</figcaption>
+      <figcaption><span class="fno">Fig. 5.1</span>Sample output in the VM. Your PIDs and numbers will be different. PID 230 is the normal spinner, and PID 231 is the real-time one.</figcaption>
     </figure>
     </div>
-    <div class="note"><span class="note-tag">What make check expects</span><p>The checker repeats this experiment itself, without your code. It first pins itself to CPU 1. Over 5 seconds, it expects the normal spinner's utime to grow by at most 2, and the real-time spinner's by at least 300.</p></div>
-    <details class="fold"><summary>Look deeper (ungraded). The share that stock Linux keeps for normal tasks.</summary><div class="prose">
-      <p>A stock Linux kernel does not let real-time tasks take a CPU completely. By default, it keeps a small part of every second for normal tasks. This is called real-time throttling. The course VM boots with it turned off, so that Step 5 behaves as L07 §4.3 describes. Nothing in <code>make check</code> or the report depends on this fold.</p>
+    <div class="note"><span class="note-tag">What make check expects</span><p>The checker does this experiment itself and does not use a script from you. It first pins itself to CPU 1. In 5 seconds, the utime of the normal spinner has to grow by at most 2, and the utime of the real-time spinner has to grow by at least 300.</p></div>
+    <details class="fold"><summary>Look deeper (ungraded). The CPU time that stock Linux keeps for normal tasks.</summary><div class="prose">
+      <p>A stock Linux kernel, which is a kernel with the default settings, does not let real-time tasks use all of a CPU. It keeps a small part of every second for normal tasks, and this is called real-time throttling. In the course VM, throttling is turned off at boot, so that you see in Step 5 what L07 §4.3 describes. You do not need this part for <code>make check</code> or the report.</p>
       <p>To see the throttling, keep your shell pinned to CPU 1 as in item 1, and run the commands below.</p>
       <div class="code"><span class="ln">cat /proc/sys/kernel/sched_rt_runtime_us</span><span class="ln hl">-1</span><span class="ln">echo 950000 &gt; /proc/sys/kernel/sched_rt_runtime_us</span><span class="ln"><span class="c"># repeat items 3 to 5 of Step 5</span></span><span class="ln">echo -1 &gt; /proc/sys/kernel/sched_rt_runtime_us</span></div>
-      <p>The value <code>-1</code> means no limit. The value 950000 lets real-time tasks use at most 950000 µs, namely 0.95 s, of every second. With the limit on, the normal spinner's utime grows by about 25 in 5 s, about 5% of CPU 0, and the real-time spinner's by about 475. Set the value back to <code>-1</code> before you go on. The VM also turns the limit off again at every boot.</p>
+      <p>The value <code>-1</code> means that there is no limit. With the value 950000, real-time tasks can use at most 950000 µs, which is 0.95 s, of every second. In 5 s, the utime of the normal spinner now grows by about 25, which is about 5% of CPU 0, and the utime of the real-time spinner grows by about 475. Set the value back to <code>-1</code> before you continue. If you forget this, the VM turns the limit off again at the next boot.</p>
     </div></details>
   </div>
 </section>
@@ -363,7 +363,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 6</div>
     <h2>make check, and reading a failure</h2>
-    <p class="ch-lede"><code>make check</code> runs the same checks that grading runs, in a fresh VM. Therefore, a pass on your laptop is a pass in grading.</p>
+    <p class="ch-lede">The goal of this step is to test your programs before you submit them. <code>make check</code> boots a new VM and runs the same checks that we use for grading, so a check that passes on your laptop also passes in grading.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -371,12 +371,12 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, run the checks.</b></p>
           <div class="code"><span class="ln">make check LAB=02-scheduling</span></div>
-          <p>It takes one to two minutes, most of it inside your fairshare windows.</p>
+          <p>It takes one to two minutes. Most of this time is for the runs of fairshare.sh, because each run has to wait for its window to end.</p>
         </li>
         <li>
           <p><b>Read the result.</b></p>
-          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The three report questions are worth the other 20 points, and the course staff grade them by hand. Checks that the released files already pass, such as <code>boot</code>, earn no points. However, you lose points if one of them fails.</p>
-          <p>If every check passes, the last line ends with <code>status=pass passes=16 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, <code>gcc</code>, and <code>sched-tools</code> check the VM, not your files. If one of them fails, go back to Lab00 Step 1. Each other check points to one step on this page, as the table below shows.</p>
+          <p>The line that starts with <code>SCORE</code> shows your points for the checks, out of 80. The other 20 points are for the three report questions, which the course staff grade by hand. Some checks, such as <code>boot</code>, already pass with the released files. You get no points for passing them, but you lose points if one of them fails.</p>
+          <p>If every check passes, the last line ends with <code>status=pass passes=16 fails=0</code>. <code>boot</code>, <code>proc-mounted</code>, <code>gcc</code>, and <code>sched-tools</code> test the VM and not your files. If one of them fails, go back to Lab00 Step 1. For every other check, the table below shows which step of this page to read again.</p>
         </li>
       </ol>
     </div>
@@ -400,10 +400,10 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
       <ol start="3">
         <li>
           <p><b>If <code>fair-format</code> fails, fix the format first.</b></p>
-          <p>Every other fairshare check reads the RATIO from that line, so they are meaningless until the format is right. The ranges are wide on purpose, and a correct implementation passes with margin.</p>
+          <p>The other fairshare checks read RATIO from the same line, so their results mean nothing until the format is right. After that, a correct script passes them easily, because we made the accepted ranges wide.</p>
         </li>
       </ol>
-      <p>Note that <code>report-present</code> passes as soon as <code>report.md</code> is not empty, and the file already holds the three questions. Therefore, this check passing does not mean your report is done.</p>
+      <p>The check <code>report-present</code> passes when <code>report.md</code> is not empty. The released file already contains the three questions, so this check passes even if you have not written any answer.</p>
     </div>
   </div>
 </section>
@@ -412,22 +412,22 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 7</div>
     <h2>The report</h2>
-    <p class="ch-lede"><code>submit/report.md</code> already holds three questions. Each one asks you to argue from your own numbers. Each item below tells you how to investigate, not what the answer is.</p>
+    <p class="ch-lede">The goal of this step is to answer the three questions that are already in <code>submit/report.md</code>. Use the numbers you measured yourself to support your answers. The items below tell you how to investigate each question, but they do not give you the answer.</p>
   </div>
   <div class="sec">
     <div class="prose">
       <ol>
         <li>
           <p><b>Question 1. "Compare your measured <code>fairshare.sh 0 10 15</code> ratio with the prediction 1024/110 ≈ 9.3 from the weight table in L07 §3.4. How close did you land? Then predict, from the same table, the ratios for <code>fairshare.sh 0 5 15</code> and <code>fairshare.sh 10 15 15</code>, and measure both. Why are those two ratios nearly equal? What would a table that subtracts the same amount of weight at every nice step predict for them instead?"</b></p>
-          <p>Quote your three ratios from Step 4, and how far each one is from its prediction. Each prediction is one weight divided by the other. The table in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a> does not list nice 15, so start from nice 10 and apply the factor of about 1.25 per step. Then look at what the two pairs, 0 and 5, and 10 and 15, have in common. For the last part, make up such a table, for example one that starts at 1024 for nice 0 and subtracts 50 at every step, and compute the same two ratios from it.</p>
+          <p>Write down your three ratios from Step 4, and how far each one is from its prediction. Each prediction is one weight divided by the other. For nice 15, which is not in the table in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>, start from nice 10 and apply the factor of about 1.25 for each step. Then compare the two pairs of nice values, 0 and 5, and 10 and 15, and find what they have in common. For the last part, make your own table that subtracts the same amount at every step. For example, start at 1024 for nice 0 and subtract 50 at every step. Then compute the same two ratios from this table.</p>
         </li>
         <li>
           <p><b>Question 2. "Start a nice 0 spinner and a nice 10 spinner on CPU 0 as in Step 2. Read <code>se.vruntime</code> from <code>/proc/&lt;pid&gt;/sched</code> and utime from <code>/proc/&lt;pid&gt;/stat</code> for both, wait 10 seconds, and read them again. Quote how much each value grew. One spinner ran about nine times as long as the other, yet the two vruntimes grew by about the same amount. Use the formula in L07 §3.4 to show why, and explain how the rule of running the task with the smallest vruntime produces the ratio your <code>fairshare.sh</code> measured."</b></p>
-          <p>Use the numbers you wrote down in Step 2, item 7. A utime growth of 100 is one second of CPU, and the vruntime is in milliseconds. Put each spinner's run time and weight into the formula Δvruntime = Δ(actual run time) × 1024 / weight from <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>. For the second part, ask what the scheduler does as soon as one vruntime falls behind the other, and what that forces the two vruntimes to do over 10 seconds.</p>
+          <p>Use the numbers you wrote down in Step 2, item 7. A utime growth of 100 is one second of CPU, and the vruntime is in milliseconds. Put each spinner's run time and weight into the formula Δvruntime = Δ(actual run time) × 1024 / weight from <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>. For the second part, think about what the scheduler does when one vruntime becomes smaller than the other, and what this means for the two vruntimes over 10 seconds.</p>
         </li>
         <li>
           <p><b>Question 3. "In Step 5 a SCHED_FIFO spinner and a normal spinner shared CPU 0. Quote the utime growth of each and the normal spinner's share. Use L07 §4.3 to explain that share. Would starting the normal spinner at nice −20 have changed it? Why or why not? Your shell kept working the whole time. Use L07 §5.1 and §5.2 to explain why."</b></p>
-          <p>Use the numbers from Step 5, item 4. The share is the normal spinner's growth divided by the sum of both growths. For nice −20, compare what a nice value changes, in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a>, with what decides between a real-time task and a normal task, in <a href="../lectures/07-more-scheduling.html#s4-3">L07 §4.3</a>. For the shell, recall which CPU you pinned it to in Step 5, item 1, and how many ready queues Linux keeps in <a href="../lectures/07-more-scheduling.html#s5-1">L07 §5.1</a>.</p>
+          <p>Use the numbers from Step 5, item 4. The share is the normal spinner's growth divided by the sum of both growths. For nice −20, read in <a href="../lectures/07-more-scheduling.html#s3-4">L07 §3.4</a> what a nice value changes, and read in <a href="../lectures/07-more-scheduling.html#s4-3">L07 §4.3</a> how the scheduler chooses between a real-time task and a normal task. For the shell, look at which CPU you pinned it to in Step 5, item 1, and read in <a href="../lectures/07-more-scheduling.html#s5-1">L07 §5.1</a> how many ready queues Linux has.</p>
         </li>
       </ol>
     </div>
@@ -438,7 +438,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
   <div class="ch-head">
     <div class="ch-no">Step 8</div>
     <h2>Submit</h2>
-    <p class="ch-lede">We grade what is on GitHub at the deadline.</p>
+    <p class="ch-lede">The goal of this step is to put your files on GitHub, because we grade what is there at the deadline.</p>
   </div>
   <div class="sec">
     <div class="prose">
@@ -446,7 +446,7 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
         <li>
           <p><b>On your laptop, at the repository root, commit your three files, and push.</b></p>
           <div class="code"><span class="ln">git add labs/02-scheduling/submit/spin.c labs/02-scheduling/submit/fairshare.sh \</span><span class="ln">        labs/02-scheduling/submit/report.md</span><span class="ln">git commit -m "Lab02"</span><span class="ln">git push</span></div>
-          <p>Add only these three files. The compiled spinner stays in the VM's <code>/tmp</code>.</p>
+          <p>Add only these three files. You do not submit the compiled spinner, which is in <code>/tmp</code> of the VM.</p>
         </li>
         <li>
           <p><b>Open your repository on GitHub, and check the files.</b></p>
@@ -456,8 +456,8 @@ table.t td:first-child { font-family: var(--f-mono); font-size: 13px; white-spac
           <p><b>Before the deadline, go through this list.</b></p>
           <ul class="check">
             <li><code>make check LAB=02-scheduling</code> shows no <code>FAIL</code>.</li>
-            <li>Running fairshare.sh leaves no spinner behind.</li>
-            <li><code>report.md</code> quotes your own measured numbers.</li>
+            <li>No spinner is still running after fairshare.sh has finished.</li>
+            <li><code>report.md</code> contains the numbers you measured yourself.</li>
             <li>All three files are visible on GitHub, in <em>your</em> private repository.</li>
           </ul>
         </li>
